@@ -11,8 +11,7 @@
     "dev": "NODE_ENV=development nodemon server.js",
     "test": "NODE_ENV=test jest",
     "test:watch": "NODE_ENV=test jest --watch",
-    "test:coverage": "NODE_ENV=test jest --coverage",
-    "postinstall": "npx playwright install"
+    "test:coverage": "NODE_ENV=test jest --coverage"
   },
   "jest": {
     "testEnvironment": "node",
@@ -32,25 +31,12 @@
     "express-validator": "^7.0.1",
     "helmet": "^6.1.5",
     "jsonwebtoken": "^9.0.0",
-    "metascraper": "^5.46.11",
-    "metascraper-author": "^5.46.11",
-    "metascraper-clearbit": "^5.46.11",
-    "metascraper-date": "^5.46.11",
-    "metascraper-description": "^5.46.11",
-    "metascraper-image": "^5.46.11",
-    "metascraper-logo": "^5.46.11",
-    "metascraper-publisher": "^5.46.11",
-    "metascraper-title": "^5.46.11",
-    "metascraper-url": "^5.46.11",
     "mongoose": "^7.1.0",
     "nodemailer": "^6.9.1",
     "passport": "^0.7.0",
-    "playwright-aws-lambda": "^0.11.0",
-    "playwright-core": "^1.52.0",
     "uuid": "^9.0.0",
     "nodemon": "^3.1.10",
-    "path-to-regexp": "^8.2.0",
-    "playwright": "^1.52.0"
+    "path-to-regexp": "^8.2.0"
   },
   "devDependencies": {
     "jest": "^29.5.0",
