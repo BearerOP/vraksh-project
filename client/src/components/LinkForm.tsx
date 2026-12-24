@@ -150,7 +150,15 @@ const LinkForm: React.FC<LinkFormProps> = ({ pageId }) => {
 
         // 🧠 Fetch metadata only if it's NOT predefined
         if (!urlData.isPredefined) {
-          metadata = await scrapeWebsiteMetadata(urlData.url);
+          try {
+            const scraped = await scrapeWebsiteMetadata(urlData.url);
+            metadata = { ...scraped, title: scraped.title || metadata.title };
+          } catch {
+            // No preview details for this site. The link is still added with
+            // the title typed in the form.
+          } finally {
+            setLoading(true);
+          }
         }
 
         const response = await addItemToBranch(
