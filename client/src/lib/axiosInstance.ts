@@ -17,6 +17,15 @@ function getAccessTokenFromCookie() {
     ?.split("=")[1];
 }
 
+// The magic-link sign-in page stores the token for the parent domain, while
+// this app stores it for its own host. Two cookies with one name means the
+// older one is read first, so remove the parent-domain copy whenever the
+// token is replaced or cleared.
+function removeParentDomainToken() {
+  const parent = window.location.hostname.split(".").slice(-2).join(".");
+  document.cookie = `access_token=; path=/; domain=.${parent}; expires=Thu, 01 Jan 1970 00:00:00 GMT`;
+}
+
 interface QueuedRequest {
   resolve: (token: string) => void;
   reject: (error: Error) => void;
@@ -117,6 +126,7 @@ axiosInstance.interceptors.response.use(
 
       if (access_token) {
         // Update token in cookie and localStorage
+        removeParentDomainToken();
         document.cookie = `access_token=${access_token}; path=/; secure; samesite=strict`;
         localStorage.setItem("access_token", access_token);
 
@@ -134,6 +144,7 @@ axiosInstance.interceptors.response.use(
     } catch (refreshError) {
       processQueue(refreshError as Error, null);
       // Clear tokens and redirect to login
+      removeParentDomainToken();
       document.cookie = "access_token=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT";
       localStorage.removeItem("access_token");
       window.location.href = import.meta.env.VITE_VRAKSH_URL + "/auth/login";
