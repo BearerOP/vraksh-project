@@ -13,6 +13,22 @@ const { sendEmail } = require("../utils/emailService");
 const { GOOGLE, GITHUB } = require("../config/oauth");
 const axios = require("axios");
 
+// The app and this server are on different sites, so the browser often sends no
+// cookie at all. Read the token from the Authorization header first, as the
+// protect middleware does, and fall back to the cookie.
+const getAccessToken = (req) => {
+  const header = req.headers.authorization || "";
+  if (header.startsWith("Bearer ")) {
+    const token = header.slice(7).trim();
+    if (token && token !== "null" && token !== "undefined") return token;
+  }
+  const cookie = (req.headers.cookie || "")
+    .split(";")
+    .map((part) => part.trim())
+    .find((part) => part.startsWith("access_token="));
+  return cookie ? cookie.slice("access_token=".length) : null;
+};
+
 const checkUsername = async (req, res) => {
   try {
     const username = req.query.username;
@@ -499,9 +515,14 @@ const googleCallback = async (req, res) => {
 
 const refreshToken = async (req, res) => {
   try {
-    // Get the access token from the Authorization header
-    const accessToken = req.headers.cookie.split("access_token=")[1].split(";")[0];
-    console.log("refresh token called with access token at: ", new Date().toLocaleString(), accessToken);  
+    const accessToken = getAccessToken(req);
+    if (!accessToken) {
+      return res.status(401).json({
+        success: false,
+        message: "No access token provided"
+      });
+    }
+    console.log("refresh token called at: ", new Date().toLocaleString());
 
     try {
       // Try to verify the access token
@@ -583,7 +604,7 @@ const sendTokens = async (res, userId) => {
 const protectedRoute = async (req, res) => {
   
   try {
-    const token = req.headers.cookie.split("access_token=")[1].split(";")[0];
+    const token = getAccessToken(req);
     if (!token) return res.sendStatus(401); // Unauthorized if no token
     const decoded = jwt.verify(token, process.env.JWT_ACCESS_SECRET);
 
