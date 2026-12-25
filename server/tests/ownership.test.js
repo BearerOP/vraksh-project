@@ -138,6 +138,22 @@ describe("The owner keeps full use of a tree", () => {
     expect(branch.items).toHaveLength(2);
   });
 
+  it("can clear the bio, and keeps the other changes in the same save", async () => {
+    const res = await call("put", `/branch/${tree.branch._id}`, owner, {
+      name: "renamed",
+      description: "",
+    });
+    expect(res.statusCode).toBe(200);
+    expect(res.body.data).toMatchObject({ name: "renamed", description: "" });
+    const branch = await Branch.findById(tree.branch._id);
+    expect(branch.description).toBe("");
+  });
+
+  it("can have a tree that never had a bio", async () => {
+    const branch = await Branch.create({ userId: owner._id, name: "nobio" });
+    expect(branch.description).toBe("");
+  });
+
   it("can send its own name, but not one that is taken", async () => {
     const path = `/branch/${tree.branch._id}`;
     expect(
