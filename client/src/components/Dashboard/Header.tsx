@@ -1,11 +1,11 @@
-// 3. DashboardHeader Component
-import React from "react";
+import { useState } from "react";
+import { Link } from "react-router-dom";
+import { Copy, Ellipsis, ExternalLink, Share2, Trash2 } from "lucide-react";
+import DeleteBranchDialog from "@/components/Dashboard/DeleteBranchDialog";
+import UserMenu from "@/components/Dashboard/UserMenu";
+import TreeSwitcher from "@/components/tree/TreeSwitcher";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
-import { useNavigate } from "react-router-dom";
-import { useLinks } from "@/context/LinkContext";
-import { Paintbrush, Settings, Share2, User, Eye } from "lucide-react";
-import { cn } from "@/lib/utils";
-import DeleteBranchButton from "./DeleteBranchButton";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -13,114 +13,108 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import type { Page } from "@/context/LinkContext";
+import { useAuth } from "@/hooks/use-auth";
+import { copyText } from "@/lib/copy";
+import { treeAddress, treeUrl } from "@/lib/tree";
 
 interface DashboardHeaderProps {
-  activeTab: string;
-  setActiveTab: React.Dispatch<React.SetStateAction<string>>;
-  className?: string;
-  setIsShareDrawerOpen: React.Dispatch<React.SetStateAction<boolean>>;
+  page: Page;
+  title: string;
+  isSaving: boolean;
+  onShare: () => void;
 }
 
-const DashboardHeader: React.FC<DashboardHeaderProps> = ({
-  activeTab,
-  setActiveTab,
-  className,
-  setIsShareDrawerOpen
-}) => {
-  const navigate = useNavigate();
-  const { activePage } = useLinks();
+const DashboardHeader = ({
+  page,
+  title,
+  isSaving,
+  onShare,
+}: DashboardHeaderProps) => {
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const { user } = useAuth();
 
   return (
-    <div
-      className={cn(
-        `flex flex-col sm:flex-row justify-center md:justify-between sticky top-0 z-10 p-4 bg-[#fbfbf9] border-b shadow-sm`,
-        className
-      )}
-    >
-      <h2 className="text-xl font-bold text-center relative self-center mb-3 sm:mb-0">
-        My Vraksh Branch
-      </h2>
-
-      <div
-        className={cn(
-          `hidden md:flex gap-2 flex-wrap justify-center sm:justify-end`,
-        )}
+    <header className="sticky top-0 z-20 flex h-16 items-center gap-2 border-b bg-canvas px-3 md:px-8">
+      <TreeSwitcher className="max-w-[60%] md:hidden" />
+      <h1 className="hidden text-lg font-semibold md:block">{title}</h1>
+      <span
+        role="status"
+        className="hidden text-sm text-muted-foreground md:block"
       >
-        <Button
-          variant="outline"
-          size="sm"
-          value="links"
-          onClick={() => setActiveTab("links")}
-          className={cn(
-            "text-foreground hover:bg-foreground/10 transition-all duration-200",
-            activeTab === "links" ? "bg-secondary text-secondary-foreground" : ""
-          )}
+        {isSaving ? "Saving…" : ""}
+      </span>
+
+      <div className="ml-auto flex items-center gap-2">
+        <button
+          type="button"
+          onClick={() => copyText(treeUrl(page.title))}
+          aria-label="Copy this tree's address"
+          className="hidden h-9 max-w-72 items-center gap-2 rounded-md bg-accent px-3 text-sm text-accent-foreground transition-colors hover:bg-accent/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:flex"
         >
-          <User className="h-4 w-4 mr-2" />
-          <span className="hidden lg:inline">My Vraksh</span>
-        </Button>
-        <Button
-          variant="outline"
-          size="sm"
-          value="theme"
-          onClick={() => setActiveTab("theme")}
-          className={cn(
-            "text-foreground hover:bg-foreground/10 transition-all duration-200",
-            activeTab === "theme" ? "bg-secondary text-secondary-foreground" : ""
-          )}
-        >
-          <Paintbrush className="h-4 w-4 mr-2" />
-          <span className="hidden lg:inline">Theme</span>
-        </Button>
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => {
-            setIsShareDrawerOpen(true);
-          }}
-          className="text-foreground hover:bg-foreground/10 transition-all duration-200"
-        >
-          <Share2 className="h-4 w-4 mr-2" />
-          <span className="hidden lg:inline">Share</span>
+          <span className="truncate">{treeAddress(page.title)}</span>
+          <Copy className="size-3.5 shrink-0" />
+        </button>
+        <Button size="sm" onClick={onShare} className="hidden md:inline-flex">
+          <Share2 />
+          Share
         </Button>
 
-        {activePage && (
-          <>
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="text-foreground hover:bg-foreground/10 transition-all duration-200"
-                >
-                  <Settings className="h-4 w-4 mr-2" />
-                  <span className="hidden lg:inline">Settings</span>
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-48">
-                <DropdownMenuItem
-                  onClick={() => navigate(`/preview/${activePage.id}`)}
-                  className="cursor-pointer"
-                >
-                  <Eye className="h-4 w-4 mr-2" />
-                  Preview Branch
-                </DropdownMenuItem>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem
-                  className="text-red-600 focus:text-red-600 cursor-pointer p-0"
-                >
-                  <DeleteBranchButton
-                    branchId={activePage.id}
-                    branchName={activePage.title}
-                    className="w-full text-left"
-                  />
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </>
-        )}
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="size-9"
+              aria-label="Tree options"
+            >
+              <Ellipsis />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-48">
+            <DropdownMenuItem asChild>
+              <Link to={`/${page.title}`} state={{ fromDashboard: true }}>
+                <ExternalLink className="mr-2 size-4" />
+                Open tree
+              </Link>
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => copyText(treeUrl(page.title))}>
+              <Copy className="mr-2 size-4" />
+              Copy address
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem
+              onSelect={() => setDeleteOpen(true)}
+              className="text-red-700 focus:text-red-700"
+            >
+              <Trash2 className="mr-2 size-4" />
+              Delete tree
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+
+        <UserMenu>
+          <button
+            type="button"
+            aria-label="Account"
+            className="rounded-full md:hidden"
+          >
+            <Avatar className="size-9">
+              <AvatarImage src={user?.imageUrl} />
+              <AvatarFallback>
+                {user?.username?.slice(0, 2).toUpperCase()}
+              </AvatarFallback>
+            </Avatar>
+          </button>
+        </UserMenu>
       </div>
-    </div>
+
+      <DeleteBranchDialog
+        page={page}
+        open={deleteOpen}
+        onOpenChange={setDeleteOpen}
+      />
+    </header>
   );
 };
 

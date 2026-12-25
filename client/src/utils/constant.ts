@@ -25,4 +25,7 @@ export const reservedUsernames = [
   "profile",
   "new-branch",
   "create",
+  "preview",
+  "bento",
+  "analytics",
 ];

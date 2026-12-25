@@ -1,32 +1,40 @@
+import { Link } from "react-router-dom";
+import { ArrowLeft } from "lucide-react";
 import CreateBranchForm from "@/components/create-branch/create-branch-form";
+import UserMenu from "@/components/Dashboard/UserMenu";
+import { Button } from "@/components/ui/button";
+import { useLinks } from "@/context/LinkContext";
 import { useAuth } from "@/hooks/use-auth";
-import { Suspense, useEffect } from "react";
 
-function FormSkeleton() {
-    return (
-      <div className="space-y-8">
-        <div className="h-12 w-full bg-gray-200 animate-pulse rounded"></div>
-        <div className="h-64 w-full bg-gray-200 animate-pulse rounded"></div>
-        <div className="h-12 w-32 ml-auto bg-gray-200 animate-pulse rounded"></div>
-      </div>
-    )
-  }
-  
-  export default function CreateBranch() {
-    
-    const { user } = useAuth();
-    useEffect(() => {
-      if (!user) {
-        // window.location.href = import.meta.env.VITE_VRAKSH_URL + "/auth/login";
-      }
-    }, [user]);
+const CreateBranch = () => {
+  const { user } = useAuth();
+  const { pages } = useLinks();
 
-    return (
-      <div className="container max-w-4xl py-10">
-        <h1 className="text-3xl font-bold mb-6">Create New Branch</h1>
-        <Suspense fallback={<FormSkeleton />}>
-          <CreateBranchForm />
-        </Suspense>
-      </div>
-    )
-  }
+  return (
+    <div className="flex min-h-dvh flex-col bg-canvas">
+      <header className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between px-5 lg:px-8">
+        <span className="flex items-center gap-2 font-semibold">
+          <img src="/icon.svg" alt="" className="size-6" />
+          Vraksh
+        </span>
+        {pages.length > 0 ? (
+          <Button variant="ghost" size="sm" asChild>
+            <Link to="/dashboard">
+              <ArrowLeft />
+              Your trees
+            </Link>
+          </Button>
+        ) : (
+          <UserMenu>
+            <Button variant="ghost" size="sm">
+              Account
+            </Button>
+          </UserMenu>
+        )}
+      </header>
+      <CreateBranchForm userId={user._id} />
+    </div>
+  );
+};
+
+export default CreateBranch;

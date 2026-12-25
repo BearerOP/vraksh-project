@@ -26,7 +26,6 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     document.cookie = "";
     setUser(null);
     setIsAuthenticated(false);
-    console.log("User logged out");
     window.location.href =
       import.meta.env.VITE_VRAKSH_URL+"/auth/login" || "https://vraksh.bearerop.in/auth/login";
   };

@@ -1,202 +1,103 @@
-"use client";
-
-import { useState } from "react";
-import type { UseFormReturn } from "react-hook-form";
-import { FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
-import { Input } from "@/components/ui/input";
+import { Plus, X } from "lucide-react";
+import SocialFields from "@/components/form/SocialFields";
 import { Button } from "@/components/ui/button";
-import { Trash2, Plus } from "lucide-react";
-import { Instagram, Twitter, Facebook, Snapchat, Youtube, TiktokIcon as TiktokIconComponent } from "./social-icons";
-import { FormValues } from "../create-branch-form";
+import { Input } from "@/components/ui/input";
+import { type DraftLink, linkProblem, newLink } from "@/lib/onboarding-draft";
+import type { StepProps } from "./types";
 
-interface SocialsStepProps {
-    form: UseFormReturn<FormValues>;
-}
+const SocialsStep = ({
+  draft,
+  update,
+  showProblems,
+}: StepProps & { showProblems: boolean }) => {
+  const { links } = draft;
 
-export default function SocialsStep({ form }: SocialsStepProps) {
-  // Initialize socialIcons if empty
-  const initialSocialIcons = form.getValues("socialIcons") || [];
-  const [socialIcons, setSocialIcons] = useState(initialSocialIcons);
-
-  // Initialize links if empty
-  const initialLinks = form.getValues("links") || [];
-  const [links, setLinks] = useState(initialLinks);
-
-  const addLink = () => {
-    const newLinks = [...links, { title: "", url: "" }];
-    setLinks(newLinks);
-    form.setValue("links", newLinks);
-  };
-
-  const removeLink = (index: number) => {
-    const newLinks = links.filter((_, i) => i !== index);
-    setLinks(newLinks);
-    form.setValue("links", newLinks);
-  };
-
-  const updateSocialIcon = (name: string, url: string) => {
-    const existingIndex = socialIcons.findIndex(icon => icon.name === name);
-    let newSocialIcons = [...socialIcons];
-    
-    if (existingIndex >= 0) {
-      if (url) {
-        newSocialIcons[existingIndex].url = url;
-      } else {
-        // Remove if URL is empty
-        newSocialIcons = newSocialIcons.filter((_, i) => i !== existingIndex);
-      }
-    } else if (url) {
-      // Only add if URL is not empty
-      newSocialIcons.push({ name, url });
-    }
-    
-    setSocialIcons(newSocialIcons);
-    form.setValue("socialIcons", newSocialIcons);
-  };
+  const change = (key: string, changes: Partial<DraftLink>) =>
+    update({
+      links: links.map((link) =>
+        link.key === key ? { ...link, ...changes } : link
+      ),
+    });
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h2 className="text-2xl font-bold">Add your social links</h2>
-        <p className="text-muted-foreground">Connect your social media accounts and other links.</p>
-      </div>
+    <div className="space-y-8">
+      <fieldset>
+        <legend className="mb-2 text-sm font-medium">Links</legend>
+        <ul className="space-y-3">
+          {links.map((link, index) => {
+            const problem = showProblems ? linkProblem(link) : undefined;
+            return (
+              <li key={link.key}>
+                <div className="flex items-center gap-2">
+                  <div className="grid min-w-0 flex-1 gap-2 sm:grid-cols-[2fr_3fr]">
+                    <Input
+                      value={link.title}
+                      onChange={(event) =>
+                        change(link.key, { title: event.target.value })
+                      }
+                      maxLength={50}
+                      aria-label={`Title of link ${index + 1}`}
+                      placeholder="Title"
+                      className="h-11"
+                    />
+                    <Input
+                      value={link.url}
+                      onChange={(event) =>
+                        change(link.key, { url: event.target.value })
+                      }
+                      inputMode="url"
+                      autoCapitalize="none"
+                      autoComplete="off"
+                      spellCheck={false}
+                      aria-label={`Address of link ${index + 1}`}
+                      aria-invalid={!!problem}
+                      placeholder="yoursite.com"
+                      className="h-11"
+                    />
+                  </div>
+                  {links.length > 1 && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      aria-label={`Remove link ${index + 1}`}
+                      onClick={() =>
+                        update({
+                          links: links.filter(({ key }) => key !== link.key),
+                        })
+                      }
+                    >
+                      <X />
+                    </Button>
+                  )}
+                </div>
+                {problem && (
+                  <p role="alert" className="mt-1.5 text-sm text-red-700">
+                    {problem}
+                  </p>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          className="-ml-3 mt-2"
+          onClick={() => update({ links: [...links, newLink()] })}
+        >
+          <Plus />
+          Add another link
+        </Button>
+      </fieldset>
 
-      <div className="space-y-4">
-        <h3 className="text-lg font-medium">Social Media</h3>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <FormItem>
-            <FormLabel className="flex items-center">
-              <Instagram className="h-4 w-4 mr-2" />
-              Instagram
-            </FormLabel>
-            <FormControl>
-              <Input 
-                placeholder="https://instagram.com/username" 
-                value={socialIcons.find(i => i.name === "instagram")?.url || ""}
-                onChange={(e) => updateSocialIcon("instagram", e.target.value)}
-              />
-            </FormControl>
-            <FormMessage />
-          </FormItem>
-
-          <FormItem>
-            <FormLabel className="flex items-center">
-              <Twitter className="h-4 w-4 mr-2" />X (Twitter)
-            </FormLabel>
-            <FormControl>
-              <Input 
-                placeholder="https://x.com/username" 
-                value={socialIcons.find(i => i.name === "twitter")?.url || ""}
-                onChange={(e) => updateSocialIcon("twitter", e.target.value)}
-              />
-            </FormControl>
-            <FormMessage />
-          </FormItem>
-
-          <FormItem>
-            <FormLabel className="flex items-center">
-              <Facebook className="h-4 w-4 mr-2" />
-              Facebook
-            </FormLabel>
-            <FormControl>
-              <Input 
-                placeholder="https://facebook.com/username" 
-                value={socialIcons.find(i => i.name === "facebook")?.url || ""}
-                onChange={(e) => updateSocialIcon("facebook", e.target.value)}
-              />
-            </FormControl>
-            <FormMessage />
-          </FormItem>
-
-          <FormItem>
-            <FormLabel className="flex items-center">
-              <Snapchat className="h-4 w-4 mr-2" />
-              Snapchat
-            </FormLabel>
-            <FormControl>
-              <Input 
-                placeholder="https://snapchat.com/add/username" 
-                value={socialIcons.find(i => i.name === "snapchat")?.url || ""}
-                onChange={(e) => updateSocialIcon("snapchat", e.target.value)}
-              />
-            </FormControl>
-            <FormMessage />
-          </FormItem>
-
-          <FormItem>
-            <FormLabel className="flex items-center">
-              <TiktokIconComponent />
-              <span className="ml-2">TikTok</span>
-            </FormLabel>
-            <FormControl>
-              <Input 
-                placeholder="https://tiktok.com/@username" 
-                value={socialIcons.find(i => i.name === "tiktok")?.url || ""}
-                onChange={(e) => updateSocialIcon("tiktok", e.target.value)}
-              />
-            </FormControl>
-            <FormMessage />
-          </FormItem>
-
-          <FormItem>
-            <FormLabel className="flex items-center">
-              <Youtube className="h-4 w-4 mr-2" />
-              YouTube
-            </FormLabel>
-            <FormControl>
-              <Input 
-                placeholder="https://youtube.com/c/channel" 
-                value={socialIcons.find(i => i.name === "youtube")?.url || ""}
-                onChange={(e) => updateSocialIcon("youtube", e.target.value)}
-              />
-            </FormControl>
-            <FormMessage />
-          </FormItem>
-        </div>
-      </div>
-
-      <div className="space-y-4">
-        <div className="flex items-center justify-between">
-          <h3 className="text-lg font-medium">Custom Links</h3>
-          <Button type="button" variant="outline" size="sm" onClick={addLink} className="flex items-center">
-            <Plus className="h-4 w-4 mr-1" />
-            Add Link
-          </Button>
-        </div>
-
-        {links.map((link, index) => (
-          <div key={index} className="flex gap-2 items-start">
-            <div className="flex-1">
-              <Input
-                placeholder="Link Title"
-                value={link.title}
-                onChange={(e) => {
-                  const newLinks = [...links];
-                  newLinks[index].title = e.target.value;
-                  setLinks(newLinks);
-                  form.setValue("links", newLinks);
-                }}
-                className="mb-2"
-              />
-            </div>
-            <div className="flex-1">
-              <Input
-                placeholder="URL (https://...)"
-                value={link.url}
-                onChange={(e) => {
-                  const newLinks = [...links];
-                  newLinks[index].url = e.target.value;
-                  setLinks(newLinks);
-                  form.setValue("links", newLinks);
-                }}
-              />
-            </div>
-            <Button type="button" variant="ghost" size="icon" onClick={() => removeLink(index)} className="mt-1">
-              <Trash2 className="h-4 w-4" />
-            </Button>
-          </div>
-        ))}
-      </div>
+      <SocialFields
+        value={draft.handles}
+        onChange={(handles) => update({ handles })}
+      />
     </div>
   );
-}
+};
+
+export default SocialsStep;

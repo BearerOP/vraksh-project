@@ -74,7 +74,6 @@ const LinkForm: React.FC<LinkFormProps> = ({ pageId }) => {
     }
   };
 
-  // 🚀 Updated: now hitting your OWN server
   const scrapeWebsiteMetadata = async (urlString: string) => {
     try {
       setLoading(true);
@@ -148,7 +147,7 @@ const LinkForm: React.FC<LinkFormProps> = ({ pageId }) => {
           image: "",
         };
 
-        // 🧠 Fetch metadata only if it's NOT predefined
+        // Fetch metadata only if it's NOT predefined
         if (!urlData.isPredefined) {
           try {
             const scraped = await scrapeWebsiteMetadata(urlData.url);
@@ -175,24 +174,31 @@ const LinkForm: React.FC<LinkFormProps> = ({ pageId }) => {
           throw new Error("Failed to add link");
         }
 
-        const link = {
-          id: (response as { data: { data: string[] } }).data.data.pop(),
+        // The server answers with the whole list, new link last, as an id or
+        // as the saved link itself.
+        const saved = (
+          response.data as { data: (string | { _id: string })[] }
+        ).data.pop();
+
+        addLink(pageId, {
+          id: typeof saved === "string" ? saved : saved._id,
           title: metadata.title,
           url: metadata.url,
-          icon: metadata.logo,
+          iconUrl: metadata.logo,
+          imageUrl: metadata.image,
           description: metadata.description,
+          publisher: metadata.publisher,
+          style: "classic",
           active: true,
-        };
+        });
 
-        addLink(pageId, link);
-
-        toast.success("Link added successfully");
+        toast.success("Link added");
         setTitle("");
         setUrl("");
         setExpanded(false);
       } catch (error) {
         console.error(error);
-        toast.error("Failed to add link");
+        toast.error("The link was not added. Try again.");
       } finally {
         setLoading(false);
       }
@@ -210,16 +216,17 @@ const LinkForm: React.FC<LinkFormProps> = ({ pageId }) => {
     return (
       <Button
         onClick={() => setExpanded(true)}
-        className="w-full transition-all duration-300 border border-dashed border-emerald-500 bg-transparent hover:bg-emerald-50 text-muted-foreground"
+        size="lg"
+        className="w-full rounded-xl"
       >
         <Plus className="h-4 w-4 mr-2" />
-        Add New Link
+        Add a link
       </Button>
     );
   }
 
   return (
-    <Card className="p-4 rounded-xl shadow-sm bg-background animate-fade-in space-y-4">
+    <Card className="p-4 rounded-xl shadow-none bg-background space-y-4">
       <form onSubmit={handleSubmit} className="space-y-4">
         <div className="space-y-3">
           {/* URL Input */}
@@ -228,7 +235,8 @@ const LinkForm: React.FC<LinkFormProps> = ({ pageId }) => {
               <Search className="h-4 w-4" />
             </div>
             <Input
-              placeholder="Enter URL or app name"
+              placeholder="Address or app name"
+              aria-label="Address or app name"
               value={url}
               onChange={handleUrlChange}
               className={`pl-9 pr-4 py-2 ${
@@ -242,7 +250,8 @@ const LinkForm: React.FC<LinkFormProps> = ({ pageId }) => {
 
           {/* Title Input */}
           <Input
-            placeholder="Title (optional)"
+            placeholder="Title"
+            aria-label="Title"
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             className="py-2"
@@ -250,16 +259,16 @@ const LinkForm: React.FC<LinkFormProps> = ({ pageId }) => {
         </div>
 
         {/* Quick Add Apps */}
-        <div className="border rounded-lg p-3 bg-muted/30 space-y-3">
+        <div className="space-y-3">
           <h3 className="text-xs text-muted-foreground flex items-center">
-            <span className="mr-1">✨</span> Quick add
+            Popular apps
           </h3>
           <div className="grid grid-cols-3 gap-2">
             {predefinedApps.map((app) => (
               <button
                 key={app.name}
                 type="button"
-                className="flex flex-col items-center space-y-1 p-2 rounded-lg bg-muted hover:bg-accent hover:scale-105 active:scale-95 transition-all duration-200"
+                className="flex flex-col items-center space-y-1 p-2 rounded-lg bg-accent/60 hover:bg-accent active:scale-[0.97] transition-[background-color,transform] duration-150"
                 onClick={() => handleAppSelection(app)}
               >
                 <img src={app.icon} alt={app.name} className="h-6 w-6" />
@@ -287,10 +296,10 @@ const LinkForm: React.FC<LinkFormProps> = ({ pageId }) => {
             {loading ? (
               <span className="flex items-center">
                 <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                Adding...
+                Adding…
               </span>
             ) : (
-              "Add Link"
+              "Add link"
             )}
           </Button>
         </div>
