@@ -29,7 +29,7 @@ const BranchSchema = new mongoose.Schema({
   },
   description: {
     type: String,
-    required: [true, "Please add a branch description"],
+    default: "",
   },
   socialIcons: {
     type: Array,
