@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { Label } from "@/components/ui/label";
+import { cn } from "@/lib/utils";
 
 interface FieldProps {
   id: string;
@@ -18,9 +19,10 @@ const Field = ({ id, label, hint, error, children }: FieldProps) => (
       <p
         id={`${id}-note`}
         role={error ? "alert" : undefined}
-        className={
-          error ? "text-sm text-red-700" : "text-sm text-muted-foreground"
-        }
+        className={cn(
+          "text-pretty text-sm [overflow-wrap:anywhere]",
+          error ? "text-destructive" : "text-muted-foreground"
+        )}
       >
         {error || hint}
       </p>

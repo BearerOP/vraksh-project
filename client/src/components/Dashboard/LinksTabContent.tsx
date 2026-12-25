@@ -10,8 +10,8 @@ const LinksTabContent = ({ page }: { page: Page }) => (
     {page.links.length > 0 ? (
       <LinksList pageId={page.id} links={page.links} />
     ) : (
-      <p className="py-6 text-center text-muted-foreground">
-        No links yet. The first one you add shows up in the preview.
+      <p className="text-pretty py-6 text-center text-muted-foreground">
+        No links yet. Add the first one and it shows up in the preview.
       </p>
     )}
   </div>

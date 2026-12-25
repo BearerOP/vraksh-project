@@ -53,6 +53,10 @@ export const toHandles = (icons: SocialIcon[] = []): SocialHandles =>
     })
   );
 
+/** The name people read, for a stored icon name such as "tiktok". */
+export const socialLabel = (name: string) =>
+  socialNetworks.find((network) => matches(network, name))?.label ?? name;
+
 /** Icons for networks this app has no field for; editing must keep them. */
 export const otherSocialIcons = (icons: SocialIcon[] = []) =>
   icons.filter(

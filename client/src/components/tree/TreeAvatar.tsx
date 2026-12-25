@@ -21,7 +21,7 @@ const TreeAvatar = ({ page, className }: TreeAvatarProps) => {
         "grid size-9 shrink-0 place-items-center overflow-hidden rounded-[10px] bg-cover bg-center text-sm uppercase",
         template.className,
         template.titleClass,
-        "border-0 shadow-none",
+        "border-0 shadow-none outline outline-1 -outline-offset-1 outline-black/10",
         className,
       )}
       style={{ backgroundImage: templateArt(template, { thumb: true }) }}

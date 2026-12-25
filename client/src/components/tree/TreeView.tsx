@@ -4,6 +4,7 @@ import { iconMap } from "@/components/ui/social-icons";
 import type { Link, Page } from "@/context/LinkContext";
 import { copyText } from "@/lib/copy";
 import { getTemplate, templateArt } from "@/lib/templates";
+import { socialLabel } from "@/lib/socials";
 import { normalizeUrl } from "@/lib/tree";
 import { cn } from "@/lib/utils";
 
@@ -15,7 +16,7 @@ interface TreeViewProps {
 
 const shareLink = async (link: Link) => {
   const url = normalizeUrl(link.url);
-  if (!navigator.share) return copyText(url);
+  if (!navigator.share) return copyText(url, "Link copied");
   try {
     await navigator.share({ title: link.title, url });
   } catch {
@@ -36,14 +37,13 @@ const TreeLink = ({
   return (
     <li
       className={cn(
-        "relative overflow-hidden rounded-xl transition-transform duration-200 active:scale-[0.98]",
+        "relative overflow-hidden rounded-xl transition-transform duration-150 ease-out active:scale-[0.98]",
         getTemplate(page.templateId).linkClass,
         isPage &&
-          "animate-slide-up [@media(hover:hover)]:hover:-translate-y-0.5",
+          "animate-slide-up hover:-translate-y-0.5",
       )}
       style={{
         animationDelay: isPage ? `${Math.min(index, 5) * 45}ms` : undefined,
-        animationFillMode: "both",
         backgroundColor: page.linkBackgroundColor || undefined,
         color: page.linkTextColor || undefined,
         fontFamily: page.buttonTextFont || undefined,
@@ -97,7 +97,7 @@ const TreeLink = ({
           type="button"
           aria-label={`Share ${link.title}`}
           onClick={() => shareLink(link)}
-          className="absolute bottom-0 right-1 grid h-14 w-11 place-items-center opacity-50 transition-opacity hover:opacity-100 focus-visible:opacity-100"
+          className="absolute bottom-0 right-1 grid h-14 w-11 place-items-center rounded-md opacity-70 transition-opacity hover:opacity-100 focus-visible:opacity-100 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-4"
         >
           <Share2 className="size-4" />
         </button>
@@ -111,6 +111,7 @@ const TreeView = ({ page, variant }: TreeViewProps) => {
   const [failedUrl, setFailedUrl] = useState<string>();
   const template = getTemplate(page.templateId);
   const isPage = variant === "page";
+  const Name = isPage ? "h1" : "p";
   const background = page.backgroundImageUrl
     ? `url(${page.backgroundImageUrl})`
     : templateArt(template);
@@ -150,7 +151,8 @@ const TreeView = ({ page, variant }: TreeViewProps) => {
           )}
         </div>
 
-        <h1
+        {/* In the preview this sits inside a page that has its own h1. */}
+        <Name
           className={cn(
             "mt-4 max-w-full text-balance text-center [overflow-wrap:anywhere]",
             isPage ? "text-2xl" : "text-base",
@@ -162,7 +164,7 @@ const TreeView = ({ page, variant }: TreeViewProps) => {
           }}
         >
           {page.title}
-        </h1>
+        </Name>
         {page.description && (
           <p
             className={cn(
@@ -194,9 +196,9 @@ const TreeView = ({ page, variant }: TreeViewProps) => {
                   href={normalizeUrl(social.url)}
                   target="_blank"
                   rel="noopener noreferrer"
-                  aria-label={social.name}
+                  aria-label={socialLabel(social.name)}
                   className={cn(
-                    "grid place-items-center rounded-full transition-opacity hover:opacity-70",
+                    "grid place-items-center rounded-full transition-opacity hover:opacity-70 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2",
                     isPage ? "size-11 [&_svg]:size-5" : "size-8 [&_svg]:size-4",
                   )}
                 >
@@ -226,12 +228,17 @@ const TreeView = ({ page, variant }: TreeViewProps) => {
         <a
           href={import.meta.env.VITE_VRAKSH_URL}
           className={cn(
-            "mt-auto flex items-center gap-1.5 pt-10 opacity-80 hover:opacity-100",
+            "mt-auto flex items-center gap-1.5 rounded-sm pt-10 transition-opacity hover:opacity-80 focus-visible:underline focus-visible:outline-none",
             isPage ? "text-sm" : "text-[11px]",
             template.subtitleClass,
           )}
         >
-          <img src="/icon.svg" alt="" className="size-[1.1em]" />
+          {/* On white, so the logo reads on every template. */}
+          <img
+            src="/icon.svg"
+            alt=""
+            className="size-[1.35em] rounded-[0.3em] bg-white p-[0.2em]"
+          />
           Made with Vraksh
         </a>
       </div>

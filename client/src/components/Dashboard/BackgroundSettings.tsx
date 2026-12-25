@@ -1,7 +1,8 @@
-import { Trash2, Upload } from "lucide-react";
+import { RotateCcw, Upload } from "lucide-react";
 import ImageUploadDialog from "@/components/form/ImageUploadDialog";
 import { Button } from "@/components/ui/button";
 import { type Page, useLinks } from "@/context/LinkContext";
+import { showUndo } from "@/lib/notify";
 import { getTemplate, templateArt } from "@/lib/templates";
 import { cn } from "@/lib/utils";
 
@@ -19,7 +20,7 @@ const BackgroundSettings = ({ page }: { page: Page }) => {
         className={cn(
           "h-28 w-20 rounded-lg bg-cover bg-center",
           template.className,
-          "border-0 shadow-none",
+          "border-0 shadow-none outline outline-1 -outline-offset-1 outline-black/10",
         )}
         style={{ backgroundImage: image }}
       />
@@ -42,17 +43,23 @@ const BackgroundSettings = ({ page }: { page: Page }) => {
             variant="ghost"
             size="icon"
             className="size-9"
-            aria-label="Go back to the template's background"
-            onClick={() => updatePage(page.id, { backgroundImageUrl: null })}
+            aria-label="Use the template’s background"
+            onClick={() => {
+              const { backgroundImageUrl } = page;
+              updatePage(page.id, { backgroundImageUrl: null });
+              showUndo("Background removed", () =>
+                updatePage(page.id, { backgroundImageUrl })
+              );
+            }}
           >
-            <Trash2 />
+            <RotateCcw />
           </Button>
         )}
       </div>
       <p className="text-sm text-muted-foreground">
         {page.backgroundImageUrl
-          ? "Your image replaces the template's art."
-          : "Using the template's art."}
+          ? "Your image replaces the template’s art."
+          : "From template"}
       </p>
     </div>
   );

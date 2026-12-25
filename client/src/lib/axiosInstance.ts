@@ -68,8 +68,13 @@ axiosInstance.interceptors.response.use(
   async (error: AxiosError) => {
     const originalRequest = error.config as AxiosRequestConfig & { _retry?: boolean };
 
-    // If the error is not 401 or the request has already been retried, reject
-    if (error.response?.status !== 401 || originalRequest._retry) {
+    // If the error is not 401 or the request has already been retried, reject.
+    // A refused refresh must not wait for itself in the queue below.
+    if (
+      error.response?.status !== 401 ||
+      originalRequest._retry ||
+      originalRequest.url?.includes("/api/auth/refresh")
+    ) {
       return Promise.reject(error);
     }
 
@@ -99,6 +104,7 @@ axiosInstance.interceptors.response.use(
       }
 
       const response = await axiosInstance.get<RefreshTokenResponse>("/api/auth/refresh", {
+        timeout: 60000,
         headers: {
           Authorization: `Bearer ${currentToken}`
         }

@@ -13,6 +13,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { type Page, useLinks } from "@/context/LinkContext";
 import { deleteBranch } from "@/lib/apis";
+import { linkCount, treeAddress } from "@/lib/tree";
 
 interface DeleteBranchDialogProps {
   page: Page;
@@ -26,40 +27,57 @@ const DeleteBranchDialog = ({
   onOpenChange,
 }: DeleteBranchDialogProps) => {
   const [isDeleting, setIsDeleting] = useState(false);
+  const [problem, setProblem] = useState<string>();
   const { pages, setPages } = useLinks();
   const navigate = useNavigate();
 
   const handleDelete = async () => {
     setIsDeleting(true);
+    setProblem(undefined);
     try {
       await deleteBranch(page.id);
       const rest = pages.filter(({ id }) => id !== page.id);
       onOpenChange(false);
-      toast.success(`${page.title} was deleted`);
+      toast.success(`${page.title} deleted`);
       navigate(rest.length ? `/dashboard?page=${rest[0].id}` : "/new-branch", {
         replace: true,
       });
       setPages(rest);
     } catch (error) {
       console.error("Deleting the tree failed:", error);
-      toast.error("The tree was not deleted. Try again.");
+      setProblem(
+        `${page.title} was not deleted. Check your connection and try again.`
+      );
     } finally {
       setIsDeleting(false);
     }
   };
 
   return (
-    <AlertDialog open={open} onOpenChange={onOpenChange}>
+    <AlertDialog
+      open={open}
+      onOpenChange={(next) => {
+        // Open until it is done, so a failure has somewhere to show.
+        if (isDeleting) return;
+        onOpenChange(next);
+        setProblem(undefined);
+      }}
+    >
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>Delete {page.title}?</AlertDialogTitle>
-          <AlertDialogDescription>
-            This deletes the tree and all its links for good, and its address
-            stops working.
+          <AlertDialogTitle className="[overflow-wrap:anywhere]">Delete {page.title}?</AlertDialogTitle>
+          <AlertDialogDescription className="[overflow-wrap:anywhere]">
+            {page.links.length > 0 && `Its ${linkCount(page)} will be deleted too. `}
+            {treeAddress(page.title)} will stop working. You can’t undo this.
           </AlertDialogDescription>
         </AlertDialogHeader>
+        {problem && (
+          <p role="alert" className="text-sm text-destructive">
+            {problem}
+          </p>
+        )}
         <AlertDialogFooter>
-          <AlertDialogCancel>Keep tree</AlertDialogCancel>
+          <AlertDialogCancel disabled={isDeleting}>Cancel</AlertDialogCancel>
           <Button
             variant="destructive"
             onClick={handleDelete}

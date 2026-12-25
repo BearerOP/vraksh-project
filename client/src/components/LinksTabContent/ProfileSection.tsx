@@ -1,4 +1,4 @@
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useRef, useState } from "react";
 import { Pencil } from "lucide-react";
 import { toast } from "sonner";
 import Field from "@/components/form/Field";
@@ -20,19 +20,26 @@ import { type Page, useLinks } from "@/context/LinkContext";
 import { useUsernameAvailability } from "@/hooks/use-username-availability";
 import { updateBranch } from "@/lib/apis";
 import { otherSocialIcons, toHandles, toSocialIcons } from "@/lib/socials";
+import { treeAddress } from "@/lib/tree";
 
 const EditProfileForm = ({
   page,
+  saving,
+  setSaving,
   onDone,
 }: {
   page: Page;
+  saving: boolean;
+  setSaving: (saving: boolean) => void;
   onDone: () => void;
 }) => {
   const { patchPage } = useLinks();
   const [name, setName] = useState(page.title);
   const [description, setDescription] = useState(page.description ?? "");
   const [handles, setHandles] = useState(() => toHandles(page.socialIcons));
-  const [saving, setSaving] = useState(false);
+  const [problem, setProblem] = useState<string>();
+  const [showMissing, setShowMissing] = useState(false);
+  const nameRef = useRef<HTMLInputElement>(null);
 
   const renamed = name !== page.title;
   const checked = useUsernameAvailability(renamed ? name : "");
@@ -41,8 +48,14 @@ const EditProfileForm = ({
 
   const save = async (event: FormEvent) => {
     event.preventDefault();
-    if (!canSave) return;
+    if (saving) return;
+    if (!canSave) {
+      setShowMissing(true);
+      nameRef.current?.focus();
+      return;
+    }
     setSaving(true);
+    setProblem(undefined);
     const socialIcons = [
       ...toSocialIcons(handles),
       ...otherSocialIcons(page.socialIcons),
@@ -61,37 +74,65 @@ const EditProfileForm = ({
       const { response } = error as {
         response?: { data?: { message?: string } };
       };
-      toast.error(response?.data?.message ?? "The profile was not saved.");
+      setProblem(
+        response?.data?.message ??
+          "The profile was not saved. Check your connection and try again."
+      );
     } finally {
       setSaving(false);
     }
   };
 
   return (
-    <form onSubmit={save} className="space-y-5">
-      <UsernameField value={name} onChange={setName} availability={checked} />
+    <form noValidate onSubmit={save} className="space-y-6">
+      <UsernameField
+        ref={nameRef}
+        value={name}
+        onChange={(value) => {
+          setName(value);
+          setProblem(undefined);
+        }}
+        availability={checked}
+        showMissing={showMissing}
+      />
       {renamed && canSave && (
-        <p className="text-sm text-muted-foreground">
-          The old address, /{page.title}, will stop working.
+        <p className="text-sm text-muted-foreground [overflow-wrap:anywhere]">
+          {treeAddress(page.title)} will stop working, so change it wherever you
+          shared it.
         </p>
       )}
-      <Field id="tree-bio" label="Bio" hint={`${description.length} of 160`}>
+      <Field id="tree-bio" label="Bio" hint={`${description.length} of 160 characters`}>
         <Textarea
           id="tree-bio"
           value={description}
           onChange={(event) => setDescription(event.target.value)}
           maxLength={160}
+          aria-describedby="tree-bio-note"
           rows={2}
           className="resize-none"
         />
       </Field>
       <SocialFields value={handles} onChange={setHandles} />
+      {problem && (
+        <p role="alert" className="text-sm text-destructive">
+          {problem}
+        </p>
+      )}
       <DialogFooter className="gap-2 sm:space-x-0">
-        <Button type="button" variant="outline" onClick={onDone}>
+        <Button
+          type="button"
+          variant="ghost"
+          onClick={onDone}
+          disabled={saving}
+        >
           Cancel
         </Button>
-        <Button type="submit" disabled={saving || !canSave}>
-          {saving ? "Saving…" : "Save profile"}
+        <Button type="submit" disabled={saving || checked === "checking"}>
+          {saving
+            ? "Saving…"
+            : checked === "checking"
+              ? "Checking name…"
+              : "Save profile"}
         </Button>
       </DialogFooter>
     </form>
@@ -100,6 +141,7 @@ const EditProfileForm = ({
 
 export const ProfileSection = ({ page }: { page: Page }) => {
   const [open, setOpen] = useState(false);
+  const [saving, setSaving] = useState(false);
 
   return (
     <section className="flex items-center gap-4">
@@ -110,7 +152,7 @@ export const ProfileSection = ({ page }: { page: Page }) => {
           {page.description || "Add a bio so visitors know who you are."}
         </p>
         {!!page.socialIcons?.length && (
-          <ul className="mt-1.5 flex flex-wrap gap-3 text-muted-foreground">
+          <ul className="mt-2 flex flex-wrap gap-3 text-muted-foreground">
             {page.socialIcons.map((social) => (
               <li key={social.name + social.url} title={social.name}>
                 {iconMap[social.name.toLowerCase() as keyof typeof iconMap]}
@@ -124,15 +166,31 @@ export const ProfileSection = ({ page }: { page: Page }) => {
         Edit
       </Button>
 
-      <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-lg">
+      <Dialog
+        open={open}
+        // Open until the save is done, so a failure has somewhere to show.
+        onOpenChange={(next) => !saving && setOpen(next)}
+      >
+        <DialogContent
+          // Not on the name: a stray key there would change the address.
+          onOpenAutoFocus={(event) => {
+            event.preventDefault();
+            (event.currentTarget as HTMLElement).focus();
+          }}
+          className="max-w-lg outline-none"
+        >
           <DialogHeader>
             <DialogTitle>Edit profile</DialogTitle>
             <DialogDescription>
               This is the top of your tree, above the links.
             </DialogDescription>
           </DialogHeader>
-          <EditProfileForm page={page} onDone={() => setOpen(false)} />
+          <EditProfileForm
+            page={page}
+            saving={saving}
+            setSaving={setSaving}
+            onDone={() => setOpen(false)}
+          />
         </DialogContent>
       </Dialog>
     </section>

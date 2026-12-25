@@ -40,13 +40,14 @@ const ProfileStep = ({ draft, update }: StepProps) => (
     <Field
       id="tree-bio"
       label="Bio"
-      hint={`${draft.description.length} of 160`}
+      hint={`${draft.description.length} of 160 characters`}
     >
       <Textarea
         id="tree-bio"
         value={draft.description}
         onChange={(event) => update({ description: event.target.value })}
         maxLength={160}
+        aria-describedby="tree-bio-note"
         rows={3}
         placeholder={DEFAULT_BIO}
         className="resize-none text-base md:text-base"

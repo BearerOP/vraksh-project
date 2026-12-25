@@ -8,7 +8,7 @@ import React, {
   useState,
 } from "react";
 import { updateBranch } from "@/lib/apis";
-import { toast } from "sonner";
+import { showError } from "@/lib/notify";
 
 export interface Link {
   id: string;
@@ -85,7 +85,8 @@ interface LinkContextType {
   updatePage: (pageId: string, updates: PageUpdates) => void;
   /** Change a tree on screen only, for changes that are already saved. */
   patchPage: (pageId: string, updates: PageUpdates) => void;
-  addLink: (pageId: string, link: Link) => void;
+  /** Adds a link at the end, or in front of the link with id `beforeId`. */
+  addLink: (pageId: string, link: Link, beforeId?: string) => void;
   updateLink: (pageId: string, linkId: string, updates: LinkUpdates) => void;
   deleteLink: (pageId: string, linkId: string) => void;
   reorderLinks: (pageId: string, startIndex: number, endIndex: number) => void;
@@ -145,7 +146,9 @@ export const LinkProvider: React.FC<{ children: React.ReactNode }> = ({
           await updateBranch(pageId, merged);
         } catch (error) {
           console.error("Saving the tree failed:", error);
-          toast.error("Your last change was not saved. Try it again.");
+          showError(
+            "Your last change was not saved. Check your connection and make it again."
+          );
         } finally {
           setSavesInFlight((count) => count - 1);
         }
@@ -167,8 +170,12 @@ export const LinkProvider: React.FC<{ children: React.ReactNode }> = ({
   );
 
   const addLink = useCallback(
-    (pageId: string, link: Link) =>
-      changeLinks(pageId, (links) => [...links, link]),
+    (pageId: string, link: Link, beforeId?: string) =>
+      changeLinks(pageId, (links) => {
+        const next = links.findIndex(({ id }) => id === beforeId);
+        const index = next < 0 ? links.length : next;
+        return [...links.slice(0, index), link, ...links.slice(index)];
+      }),
     [changeLinks]
   );
 

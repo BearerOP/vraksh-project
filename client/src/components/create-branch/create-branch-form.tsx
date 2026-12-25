@@ -1,15 +1,16 @@
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { AnimatePresence, motion } from "motion/react";
-import { Copy, Loader2 } from "lucide-react";
-import { toast } from "sonner";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { Eye, Loader2 } from "lucide-react";
+import CopyIcon from "@/components/CopyIcon";
 import MobilePreview from "@/components/MobilePreview";
 import PreviewDrawer from "@/components/tree/PreviewDrawer";
 import { Button } from "@/components/ui/button";
 import { type Page, useLinks } from "@/context/LinkContext";
 import { useUsernameAvailability } from "@/hooks/use-username-availability";
 import { createBranch, getBranches } from "@/lib/apis";
-import { copyText } from "@/lib/copy";
+import { useCopy } from "@/lib/copy";
+import { clearErrors, showError } from "@/lib/notify";
 import {
   clearDraft,
   linkProblem,
@@ -34,8 +35,8 @@ const steps = [
     text: "This is the address you put in your bio.",
   },
   {
-    label: "Look",
-    title: "Pick a look",
+    label: "Template",
+    title: "Pick a template",
     text: "You can change it, and every colour in it, whenever you like.",
   },
   {
@@ -54,42 +55,71 @@ const NAME = 0;
 const LINKS = 2;
 const LAST = steps.length - 1;
 
-// Forward comes in from the right, back from the left.
+// Forward comes in from the right, back from the left. A `transform` string
+// runs off the main thread, but MotionConfig does not turn it off for reduced
+// motion, so the distance is 0 there.
 const slide = {
-  enter: (direction: number) => ({
+  enter: (distance: number) => ({
     opacity: 0,
-    transform: `translateX(${direction * 24}px)`,
+    transform: `translateX(${distance}px)`,
   }),
   rest: { opacity: 1, transform: "translateX(0px)" },
-  leave: (direction: number) => ({
+  leave: (distance: number) => ({
     opacity: 0,
-    transform: `translateX(${direction * -24}px)`,
+    transform: `translateX(${-distance}px)`,
   }),
 };
 
-const Done = ({ page }: { page: Page }) => (
-  <div>
-    <span className="mb-6 block size-10 rounded-leaf bg-leaf" />
-    <h1 className="text-3xl font-semibold tracking-tight">
-      {page.title} is live
-    </h1>
-    <p className="mt-2 text-muted-foreground">
-      Copy the address and put it in your bio.
-    </p>
-    <p className="mt-6 rounded-lg bg-accent px-4 py-3 font-medium text-accent-foreground [overflow-wrap:anywhere]">
-      {treeAddress(page.title)}
-    </p>
-    <div className="mt-4 flex flex-wrap gap-2">
-      <Button size="lg" onClick={() => copyText(treeUrl(page.title))}>
-        <Copy />
-        Copy address
-      </Button>
-      <Button size="lg" variant="outline" asChild>
-        <Link to={`/dashboard?page=${page.id}`}>Go to dashboard</Link>
-      </Button>
+/** Seen once per tree, so this is the one place that arrives in stages. */
+const arrive = (order: number) => ({
+  className: "animate-slide-up",
+  style: { animationDelay: `${order * 80}ms` },
+});
+
+const Done = ({ page }: { page: Page }) => {
+  const { copied, copy } = useCopy();
+  const headingRef = useRef<HTMLHeadingElement>(null);
+
+  useEffect(() => headingRef.current?.focus({ preventScroll: true }), []);
+
+  return (
+    <div className="max-w-xl">
+      <div {...arrive(0)}>
+        <span aria-hidden className="mb-6 block size-10 rounded-leaf bg-leaf" />
+        <h1
+          ref={headingRef}
+          tabIndex={-1}
+          className="text-balance text-3xl font-semibold tracking-tight outline-none [overflow-wrap:anywhere]"
+        >
+          {page.title} is live
+        </h1>
+      </div>
+      <div {...arrive(1)}>
+        <p className="mt-2 text-muted-foreground">
+          Copy the address and put it in your bio.
+        </p>
+        <p className="mt-6 rounded-lg bg-accent px-4 py-3 font-medium text-accent-foreground [overflow-wrap:anywhere]">
+          {treeAddress(page.title)}
+        </p>
+      </div>
+      <div {...arrive(2)}>
+        <div className="mt-4 flex flex-wrap gap-3">
+          <Button
+            size="lg"
+            className="min-w-44"
+            onClick={() => copy(treeUrl(page.title))}
+          >
+            <CopyIcon copied={copied} />
+            <span aria-live="polite">{copied ? "Copied" : "Copy address"}</span>
+          </Button>
+          <Button size="lg" variant="outline" asChild>
+            <Link to={`/dashboard?page=${page.id}`}>Go to dashboard</Link>
+          </Button>
+        </div>
+      </div>
     </div>
-  </div>
-);
+  );
+};
 
 const CreateBranchForm = ({ userId }: { userId: string }) => {
   const { setPages } = useLinks();
@@ -99,7 +129,11 @@ const CreateBranchForm = ({ userId }: { userId: string }) => {
   const [refusedName, setRefusedName] = useState<string>();
   const [creating, setCreating] = useState(false);
   const [created, setCreated] = useState<Page>();
+  // Continue was pressed while the name was still being checked.
+  const [waiting, setWaiting] = useState(false);
   const headingRef = useRef<HTMLHeadingElement>(null);
+  const nameRef = useRef<HTMLInputElement>(null);
+  const distance = useReducedMotion() ? 0 : direction * 24;
 
   const { step } = draft;
   const checked = useUsernameAvailability(draft.name);
@@ -116,6 +150,7 @@ const CreateBranchForm = ({ userId }: { userId: string }) => {
   const goTo = (next: number) => {
     setDirection(next > step ? 1 : -1);
     setShowProblems(false);
+    setWaiting(false);
     update({ step: next });
     window.scrollTo({ top: 0 });
   };
@@ -137,6 +172,7 @@ const CreateBranchForm = ({ userId }: { userId: string }) => {
         setPages((current) => [...current, page]);
       }
       clearDraft(userId);
+      clearErrors();
       setCreated(page);
     } catch (error) {
       const { response } = error as {
@@ -146,19 +182,44 @@ const CreateBranchForm = ({ userId }: { userId: string }) => {
         setRefusedName(draft.name);
         goTo(NAME);
       } else {
-        toast.error("Your tree was not created. Nothing is lost; try again.");
+        showError(
+          "Your tree was not created. What you typed is still here, so try again."
+        );
       }
     } finally {
       setCreating(false);
     }
   };
 
+  const leaveNameStep = () => {
+    if (nameReady) return goTo(step + 1);
+    setShowProblems(true);
+    nameRef.current?.focus();
+  };
+
+  useEffect(() => {
+    if (!waiting || availability === "checking") return;
+    setWaiting(false);
+    leaveNameStep();
+    // Only a new answer about the name moves this on.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [availability]);
+
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    if (creating || (step === NAME && !nameReady)) return;
-    if (step === LINKS && draft.links.some(linkProblem)) {
-      setShowProblems(true);
+    if (creating) return;
+    if (step === NAME) {
+      if (availability === "checking") setWaiting(true);
+      else leaveNameStep();
       return;
+    }
+    if (step === LINKS) {
+      const wrong = draft.links.find(linkProblem);
+      if (wrong) {
+        setShowProblems(true);
+        document.getElementById(`link-${wrong.key}-url`)?.focus();
+        return;
+      }
     }
     if (step < LAST) goTo(step + 1);
     // A draft can be reopened on a later step after its name was taken.
@@ -174,21 +235,31 @@ const CreateBranchForm = ({ userId }: { userId: string }) => {
       {created ? (
         <Done page={created} />
       ) : (
-        <form onSubmit={submit} className="w-full max-w-xl">
-          <div className="flex items-center justify-between">
+        <form noValidate onSubmit={submit} className="w-full max-w-xl">
+          <div className="flex items-center justify-between gap-3">
             <StepLeaves
               steps={steps.map(({ label }) => label)}
               current={step}
               onGoTo={goTo}
             />
-            <PreviewDrawer page={preview} className="lg:hidden" />
+            <PreviewDrawer page={preview}>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="lg:hidden"
+              >
+                <Eye />
+                Preview
+              </Button>
+            </PreviewDrawer>
           </div>
 
           <div className="relative mt-8">
             <AnimatePresence
               mode="popLayout"
               initial={false}
-              custom={direction}
+              custom={distance}
               onExitComplete={() =>
                 step !== NAME &&
                 headingRef.current?.focus({ preventScroll: true })
@@ -196,7 +267,7 @@ const CreateBranchForm = ({ userId }: { userId: string }) => {
             >
               <motion.div
                 key={step}
-                custom={direction}
+                custom={distance}
                 variants={slide}
                 initial="enter"
                 animate="rest"
@@ -213,9 +284,14 @@ const CreateBranchForm = ({ userId }: { userId: string }) => {
                 <p className="mb-8 mt-2 text-muted-foreground">{text}</p>
                 {step === 0 && (
                   <UsernameStep
+                    ref={nameRef}
                     draft={draft}
-                    update={update}
+                    update={(changes) => {
+                      setWaiting(false);
+                      update(changes);
+                    }}
                     availability={availability}
+                    showMissing={showProblems}
                   />
                 )}
                 {step === 1 && <TemplateStep draft={draft} update={update} />}
@@ -231,7 +307,7 @@ const CreateBranchForm = ({ userId }: { userId: string }) => {
             </AnimatePresence>
           </div>
 
-          <div className="fixed inset-x-0 bottom-0 z-10 flex gap-2 border-t bg-canvas p-4 pb-[max(1rem,env(safe-area-inset-bottom))] lg:sticky lg:mt-6 lg:border-0 lg:px-0">
+          <div className="fixed inset-x-0 bottom-0 z-10 flex gap-3 border-t bg-canvas p-4 pb-[max(1rem,env(safe-area-inset-bottom))] pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] lg:sticky lg:mt-6 lg:border-0 lg:px-0">
             {step > 0 && (
               <Button
                 type="button"
@@ -246,10 +322,10 @@ const CreateBranchForm = ({ userId }: { userId: string }) => {
             <Button
               type="submit"
               size="lg"
-              disabled={creating || (step === NAME && !nameReady)}
+              disabled={creating}
               className="max-lg:flex-1"
             >
-              {creating && <Loader2 className="animate-spin" />}
+              {(creating || waiting) && <Loader2 className="animate-spin" />}
               {step < LAST
                 ? "Continue"
                 : creating

@@ -74,7 +74,7 @@ const TreeSwitcher = ({ className }: { className?: string }) => {
         tabIndex={pages.length < SEARCH_FROM ? 0 : -1}
         className="max-h-80 p-1.5 outline-none"
       >
-        <CommandEmpty>No tree with that name.</CommandEmpty>
+        <CommandEmpty>No tree has that name.</CommandEmpty>
         {pages.map((page) => (
           <CommandItem
             key={page.id}
@@ -105,7 +105,7 @@ const TreeSwitcher = ({ className }: { className?: string }) => {
         <button
           type="button"
           onClick={() => go("/new-branch")}
-          className="flex w-full items-center gap-2.5 rounded-lg p-1.5 text-sm font-medium transition-colors hover:bg-accent focus-visible:bg-accent focus-visible:outline-none"
+          className="flex w-full items-center gap-2.5 rounded-lg p-1.5 text-sm font-medium transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <span className="grid size-9 place-items-center rounded-[10px] border border-dashed border-primary/40 text-primary">
             <Plus className="size-4" />
@@ -122,7 +122,7 @@ const TreeSwitcher = ({ className }: { className?: string }) => {
         <PopoverTrigger asChild>{trigger}</PopoverTrigger>
         <PopoverContent
           align="start"
-          className="w-72 origin-[--radix-popover-content-transform-origin] p-0"
+          className="w-72 p-0"
         >
           {list}
         </PopoverContent>
