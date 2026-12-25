@@ -53,6 +53,10 @@ export const cloudinarySign = async (
   return response;
 };
 
+// For changes that block others, or a dialog, until they are answered. Long
+// enough for a sleeping server to wake up.
+const mustAnswer = { timeout: 60000 };
+
 export const updateBranch = async (
   branchId: string,
   updates: {
@@ -73,7 +77,11 @@ export const updateBranch = async (
     avatarRounded?: string;
   }
 ) => {
-  const response = await axiosInstance.put(`/api/branch/${branchId}`, updates);
+  const response = await axiosInstance.put(
+    `/api/branch/${branchId}`,
+    updates,
+    mustAnswer
+  );
   return response;
 };
 
@@ -86,35 +94,41 @@ export const addItemToBranch = async (
     link;
   const { data } = await axiosInstance.post<{
     data: (string | { _id: string })[];
-  }>(`/api/branch/${branchId}/item`, {
-    title,
-    url,
-    active,
-    style,
-    description,
-    iconUrl,
-    imageUrl,
-    publisher,
-  });
+  }>(
+    `/api/branch/${branchId}/item`,
+    { title, url, active, style, description, iconUrl, imageUrl, publisher },
+    mustAnswer
+  );
   return data.data.map((item) => (typeof item === "string" ? item : item._id));
 };
 
-export const updateLink = async (item: Link) => {
-  const response = await axiosInstance.put(`/api/branch/item/${item.id}`, item);
+/** Send only what changed, so it cannot undo another change on its way. */
+export const updateLink = async ({
+  id,
+  ...changes
+}: Partial<Link> & Pick<Link, "id">) => {
+  const response = await axiosInstance.put(
+    `/api/branch/item/${id}`,
+    changes,
+    mustAnswer
+  );
   return response;
 };
 
 export const deleteLink = async (branchId: string, itemId: string) => {
   const response = await axiosInstance.delete(
-    `/api/branch/${branchId}/${itemId}`
+    `/api/branch/${branchId}/${itemId}`,
+    mustAnswer
   );
   return response;
 };
 
 export const reorderLinks = async (branchId: string, itemIds: string[]) => {
-  const response = await axiosInstance.put(`/api/branch/reorder/${branchId}`, {
-    itemIds,
-  });
+  const response = await axiosInstance.put(
+    `/api/branch/reorder/${branchId}`,
+    { itemIds },
+    mustAnswer
+  );
   return response;
 };
 
@@ -131,6 +145,9 @@ export const logout = async () => {
 };
 
 export const deleteBranch = async (branchId: string) => {
-  const response = await axiosInstance.delete(`/api/branch/${branchId}`);
+  const response = await axiosInstance.delete(
+    `/api/branch/${branchId}`,
+    mustAnswer
+  );
   return response;
 };

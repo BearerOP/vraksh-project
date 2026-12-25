@@ -24,16 +24,19 @@ import { treeAddress } from "@/lib/tree";
 
 const EditProfileForm = ({
   page,
+  saving,
+  setSaving,
   onDone,
 }: {
   page: Page;
+  saving: boolean;
+  setSaving: (saving: boolean) => void;
   onDone: () => void;
 }) => {
   const { patchPage } = useLinks();
   const [name, setName] = useState(page.title);
   const [description, setDescription] = useState(page.description ?? "");
   const [handles, setHandles] = useState(() => toHandles(page.socialIcons));
-  const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState<string>();
   const [showMissing, setShowMissing] = useState(false);
   const nameRef = useRef<HTMLInputElement>(null);
@@ -85,7 +88,10 @@ const EditProfileForm = ({
       <UsernameField
         ref={nameRef}
         value={name}
-        onChange={setName}
+        onChange={(value) => {
+          setName(value);
+          setProblem(undefined);
+        }}
         availability={checked}
         showMissing={showMissing}
       />
@@ -135,6 +141,7 @@ const EditProfileForm = ({
 
 export const ProfileSection = ({ page }: { page: Page }) => {
   const [open, setOpen] = useState(false);
+  const [saving, setSaving] = useState(false);
 
   return (
     <section className="flex items-center gap-4">
@@ -159,7 +166,11 @@ export const ProfileSection = ({ page }: { page: Page }) => {
         Edit
       </Button>
 
-      <Dialog open={open} onOpenChange={setOpen}>
+      <Dialog
+        open={open}
+        // Open until the save is done, so a failure has somewhere to show.
+        onOpenChange={(next) => !saving && setOpen(next)}
+      >
         <DialogContent
           // Not on the name: a stray key there would change the address.
           onOpenAutoFocus={(event) => {
@@ -174,7 +185,12 @@ export const ProfileSection = ({ page }: { page: Page }) => {
               This is the top of your tree, above the links.
             </DialogDescription>
           </DialogHeader>
-          <EditProfileForm page={page} onDone={() => setOpen(false)} />
+          <EditProfileForm
+            page={page}
+            saving={saving}
+            setSaving={setSaving}
+            onDone={() => setOpen(false)}
+          />
         </DialogContent>
       </Dialog>
     </section>

@@ -74,7 +74,7 @@ const EditLinkForm = ({
     };
     setSaving(true);
     try {
-      await saveLink({ ...link, ...changes });
+      await saveLink({ id: link.id, ...changes });
       updateLink(pageId, link.id, changes);
       clearErrors();
       toast.success("Link saved");
@@ -155,6 +155,13 @@ const EditLinkForm = ({
   );
 };
 
+// Per link: what the server last agreed to, and the taps still on their way.
+// Out here, because the card goes away when the tab changes.
+const switches = new Map<
+  string,
+  { saved: boolean; lastTap: number; lastSave: Promise<void> }
+>();
+
 interface LinkCardProps {
   link: Link;
   pageId: string;
@@ -180,10 +187,6 @@ const LinkCard = ({
   const { updateLink } = useLinks();
   const [editing, setEditing] = useState(false);
   const editRef = useRef<HTMLButtonElement>(null);
-  // What the server last agreed to, and the taps that are still on their way.
-  const savedActive = useRef(link.active);
-  const lastTap = useRef(0);
-  const saving = useRef<Promise<void>>(Promise.resolve());
   const title = link.title || "Untitled";
 
   const finishEditing = () => {
@@ -193,20 +196,29 @@ const LinkCard = ({
 
   // Shown at once, and put back if the server disagrees.
   const setActive = (active: boolean) => {
-    const tap = ++lastTap.current;
+    const state = switches.get(link.id) ?? {
+      saved: !!link.active,
+      lastTap: 0,
+      lastSave: Promise.resolve(),
+    };
+    switches.set(link.id, state);
+    const tap = ++state.lastTap;
     updateLink(pageId, link.id, { active });
     // In turn, so the last tap is also the last one saved.
-    saving.current = saving.current.then(async () => {
+    state.lastSave = state.lastSave.then(async () => {
       try {
-        await saveLink({ ...link, active });
-        savedActive.current = active;
+        await saveLink({ id: link.id, active });
+        state.saved = active;
+        if (tap === state.lastTap) clearErrors();
       } catch (error) {
         console.error("Changing the link failed:", error);
-        if (tap !== lastTap.current) return;
-        updateLink(pageId, link.id, { active: savedActive.current });
+        if (tap !== state.lastTap) return;
+        updateLink(pageId, link.id, { active: state.saved });
         showError(
-          `${title} is still ${savedActive.current ? "showing" : "hidden"}. Check your connection and try again.`
+          `${title} is still ${state.saved ? "showing" : "hidden"}. Check your connection and try again.`
         );
+      } finally {
+        if (tap === state.lastTap) switches.delete(link.id);
       }
     });
   };
@@ -227,6 +239,9 @@ const LinkCard = ({
         ) : (
           <div className="flex items-center gap-1 py-2 pl-1 pr-3">
             <span
+              // Without these it loses the focus while a new order is saved.
+              role="button"
+              tabIndex={0}
               {...dragHandleProps}
               aria-label={`Move ${title}`}
               className="grid h-11 w-8 shrink-0 cursor-grab place-items-center rounded-md text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"

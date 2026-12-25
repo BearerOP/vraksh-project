@@ -1,4 +1,5 @@
-import { useRef, useState } from "react";
+import { useRef } from "react";
+import { flushSync } from "react-dom";
 import {
   DragDropContext,
   Draggable,
@@ -12,6 +13,13 @@ import {
   deleteLink as deleteSavedLink,
   reorderLinks as saveOrder,
 } from "@/lib/apis";
+import {
+  inTurn,
+  linksAfter,
+  rememberDeleted,
+  setNewId,
+  useLinkWork,
+} from "@/lib/link-queue";
 import { clearErrors, showError, showUndo } from "@/lib/notify";
 
 interface LinksListProps {
@@ -19,44 +27,22 @@ interface LinksListProps {
   links: Link[];
 }
 
-// Each of these requests rewrites the whole order on the server, so they run
-// one after another. Out here, because an Undo can outlive this list.
-let lastRequest: Promise<unknown> = Promise.resolve();
-const inTurn = <Result,>(request: () => Promise<Result>) => {
-  const result = lastRequest.then(request);
-  lastRequest = result.catch(() => undefined);
-  return result;
-};
-
-// A restored link gets a new id; other Undos may still know it by the old one.
-const newIds = new Map<string, string>();
-const currentId = (id: string): string =>
-  newIds.has(id) ? currentId(newIds.get(id)) : id;
-
 const LinksList = ({ pageId, links }: LinksListProps) => {
   const { addLink, deleteLink, reorderLinks } = useLinks();
-  const [requests, setRequests] = useState(0);
-  const [deletingId, setDeletingId] = useState<string>();
+  const { pending, deletingId } = useLinkWork(pageId);
   const listRef = useRef<HTMLDivElement | null>(null);
 
   // The order is saved as a whole, so it cannot change while it is in use.
-  const busy = requests > 0;
-  const track = async (work: () => Promise<void>) => {
-    setRequests((count) => count + 1);
-    try {
-      await inTurn(work);
-    } finally {
-      setRequests((count) => count - 1);
-    }
-  };
+  const busy = pending > 0;
 
   // Shown at once, and put back if the server disagrees.
   const move = (from: number, to: number) => {
     const ids = links.map(({ id }) => id);
     ids.splice(to, 0, ...ids.splice(from, 1));
-    reorderLinks(pageId, from, to);
+    // Drawn before the list is locked, or a dropped row flashes back for a frame.
+    flushSync(() => reorderLinks(pageId, from, to));
 
-    return track(async () => {
+    return inTurn(pageId, async () => {
       try {
         await saveOrder(pageId, ids);
         clearErrors();
@@ -68,14 +54,16 @@ const LinksList = ({ pageId, links }: LinksListProps) => {
     });
   };
 
-  /** Puts a deleted link back in front of the first link that followed it. */
-  const restore = (link: Link, following: string[]) =>
-    track(async () => {
+  /** Puts a deleted link back where it was among the links there are now. */
+  const restore = (link: Link) =>
+    inTurn(pageId, async () => {
       try {
         const ids = await addItemToBranch(pageId, link);
         const id = ids.pop();
-        newIds.set(link.id, id);
-        const next = following.map(currentId).find((one) => ids.includes(one));
+        setNewId(link.id, id);
+        const next = linksAfter(pageId, id, ids).find((one) =>
+          ids.includes(one)
+        );
         addLink(pageId, { ...link, id }, next);
         if (!next) return;
         ids.splice(ids.indexOf(next), 0, id);
@@ -88,11 +76,14 @@ const LinksList = ({ pageId, links }: LinksListProps) => {
       }
     });
 
-  const remove = (link: Link, index: number) => {
-    const following = links.slice(index + 1).map(({ id }) => id);
-    setDeletingId(link.id);
+  const remove = (link: Link) => {
+    const following = linksAfter(
+      pageId,
+      link.id,
+      links.map(({ id }) => id)
+    );
 
-    return track(async () => {
+    return inTurn(pageId, async () => {
       try {
         await deleteSavedLink(pageId, link.id);
       } catch (error) {
@@ -101,9 +92,9 @@ const LinksList = ({ pageId, links }: LinksListProps) => {
           `${link.title} was not deleted. Check your connection and try again.`
         );
         return;
-      } finally {
-        setDeletingId(undefined);
       }
+      rememberDeleted(pageId, { id: link.id, following });
+      clearErrors();
       // Only when the focus is about to disappear with the row; by now it may
       // be in a field someone is typing in.
       const focused = document.activeElement;
@@ -115,8 +106,8 @@ const LinksList = ({ pageId, links }: LinksListProps) => {
           ?.getAttribute("data-rbd-draggable-id") === link.id;
       deleteLink(pageId, link.id);
       if (losesFocus) listRef.current?.focus({ preventScroll: true });
-      showUndo(`${link.title} deleted`, () => restore(link, following));
-    });
+      showUndo(`${link.title} deleted`, () => restore(link));
+    }, link.id);
   };
 
   const handleDragEnd = ({ source, destination }: DropResult) => {
@@ -165,7 +156,7 @@ const LinksList = ({ pageId, links }: LinksListProps) => {
                           ? () => move(index, index + 1)
                           : undefined
                       }
-                      onDelete={busy ? undefined : () => remove(link, index)}
+                      onDelete={busy ? undefined : () => remove(link)}
                     />
                   </div>
                 )}

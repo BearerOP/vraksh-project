@@ -57,6 +57,8 @@ const DeleteBranchDialog = ({
     <AlertDialog
       open={open}
       onOpenChange={(next) => {
+        // Open until it is done, so a failure has somewhere to show.
+        if (isDeleting) return;
         onOpenChange(next);
         setProblem(undefined);
       }}
