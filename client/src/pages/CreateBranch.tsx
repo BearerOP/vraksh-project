@@ -11,7 +11,7 @@ const CreateBranch = () => {
   const { pages } = useLinks();
 
   return (
-    <div className="flex min-h-dvh flex-col bg-canvas">
+    <div className="flex min-h-dvh flex-col overflow-x-clip bg-canvas">
       <header className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between px-5 lg:px-8">
         <span className="flex items-center gap-2 font-semibold">
           <img src="/icon.svg" alt="" className="size-6" />

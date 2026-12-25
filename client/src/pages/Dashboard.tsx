@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Navigate, useSearchParams } from "react-router-dom";
-import { Share2 } from "lucide-react";
+import { Eye, Share2 } from "lucide-react";
 import DashboardHeader from "@/components/Dashboard/Header";
 import LinksTabContent from "@/components/Dashboard/LinksTabContent";
 import DashboardSidebar, {
@@ -29,6 +29,9 @@ import { readLastTreeId, useLinks } from "@/context/LinkContext";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { cn } from "@/lib/utils";
 
+const bottomNavItem =
+  "flex h-16 flex-col items-center justify-center gap-1 text-xs font-medium text-muted-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring";
+
 const Dashboard = () => {
   const { pages, activePage, setActivePage, isUpdating } = useLinks();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -52,6 +55,12 @@ const Dashboard = () => {
     }
   }, [page, requestedId, setActivePage, setSearchParams]);
 
+  // A tab starts at its top, wherever the other one was scrolled to.
+  const changeTab = (tab: DashboardTab) => {
+    setActiveTab(tab);
+    window.scrollTo({ top: 0 });
+  };
+
   if (!page) return <Navigate to="/new-branch" replace />;
   if (!activePage) return null;
 
@@ -60,9 +69,9 @@ const Dashboard = () => {
 
   return (
     <div className="flex min-h-dvh bg-canvas">
-      <DashboardSidebar activeTab={activeTab} onTabChange={setActiveTab} />
+      <DashboardSidebar activeTab={activeTab} onTabChange={changeTab} />
 
-      <div className="min-w-0 flex-1 pb-20 md:pb-0">
+      <div className="min-w-0 flex-1 pb-[calc(4rem+env(safe-area-inset-bottom))] md:pb-0">
         <DashboardHeader
           page={activePage}
           title={tab.label}
@@ -83,34 +92,35 @@ const Dashboard = () => {
         </div>
       </div>
 
-      <PreviewDrawer
-        page={activePage}
-        className="fixed bottom-20 right-4 z-20 rounded-full shadow-md md:bottom-6 lg:hidden"
-      />
-
       <nav
         aria-label="Tree"
-        className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-3 border-t bg-canvas pb-[env(safe-area-inset-bottom)] md:hidden"
+        className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-4 border-t bg-canvas pb-[env(safe-area-inset-bottom)] md:hidden"
       >
         {dashboardTabs.map(({ id, label, icon: Icon }) => (
           <button
             key={id}
             type="button"
             aria-current={activeTab === id ? "page" : undefined}
-            onClick={() => setActiveTab(id)}
+            onClick={() => changeTab(id)}
             className={cn(
-              "flex h-16 flex-col items-center justify-center gap-1 text-xs font-medium",
-              activeTab === id ? "text-primary" : "text-muted-foreground"
+              bottomNavItem,
+              activeTab === id && "text-primary"
             )}
           >
-            <Icon className="size-5" />
+            <Icon className="size-5" strokeWidth={activeTab === id ? 2.5 : 2} />
             {label}
           </button>
         ))}
+        <PreviewDrawer page={activePage}>
+          <button type="button" className={bottomNavItem}>
+            <Eye className="size-5" />
+            Preview
+          </button>
+        </PreviewDrawer>
         <button
           type="button"
           onClick={() => setShareOpen(true)}
-          className="flex h-16 flex-col items-center justify-center gap-1 text-xs font-medium text-muted-foreground"
+          className={bottomNavItem}
         >
           <Share2 className="size-5" />
           Share

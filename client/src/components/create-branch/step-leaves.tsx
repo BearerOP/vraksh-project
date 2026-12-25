@@ -8,7 +8,7 @@ interface StepLeavesProps {
 
 /** Progress as leaves, the shape from the logo. Finished ones go back. */
 const StepLeaves = ({ steps, current, onGoTo }: StepLeavesProps) => (
-  <ol className="flex gap-5">
+  <ol className="flex gap-1.5 sm:gap-5">
     {steps.map((label, index) => (
       <li key={label}>
         <button
@@ -17,7 +17,7 @@ const StepLeaves = ({ steps, current, onGoTo }: StepLeavesProps) => (
           aria-current={index === current ? "step" : undefined}
           onClick={() => onGoTo(index)}
           className={cn(
-            "flex h-11 items-center gap-2 rounded-md text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+            "flex h-11 min-w-6 items-center justify-center gap-2 rounded-md text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
             index === current
               ? "font-semibold text-foreground"
               : "text-muted-foreground enabled:hover:text-foreground"
@@ -25,7 +25,7 @@ const StepLeaves = ({ steps, current, onGoTo }: StepLeavesProps) => (
         >
           <span
             className={cn(
-              "size-4 rounded-leaf transition-colors duration-300",
+              "size-4 shrink-0 rounded-leaf transition-colors duration-300",
               index < current && "bg-leaf",
               index === current && "bg-primary",
               index > current && "bg-primary/15"

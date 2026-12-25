@@ -1,6 +1,5 @@
 import { type ReactNode, useCallback, useState } from "react";
 import { ImagePlus, Loader2 } from "lucide-react";
-import { toast } from "sonner";
 import ImageCropper from "@/components/ImageCropper";
 import { Button } from "@/components/ui/button";
 import {
@@ -12,6 +11,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import { showError } from "@/lib/notify";
 import { uploadImage } from "@/lib/upload-image";
 
 interface ImageUploadDialogProps {
@@ -59,7 +59,9 @@ const ImageUploadDialog = ({
       reset();
     } catch (error) {
       console.error("Uploading the image failed:", error);
-      toast.error("The image was not uploaded. Try again.");
+      showError(
+        "The image was not uploaded. Check your connection and try again."
+      );
     } finally {
       setUploading(false);
     }
@@ -75,7 +77,7 @@ const ImageUploadDialog = ({
       }}
     >
       <DialogTrigger asChild>{children}</DialogTrigger>
-      <DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-md">
+      <DialogContent className="max-w-md">
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>
@@ -93,7 +95,7 @@ const ImageUploadDialog = ({
             />
           </div>
         ) : (
-          <label className="flex h-48 cursor-pointer flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-primary/40 text-sm font-medium transition-colors focus-within:ring-2 focus-within:ring-ring hover:bg-accent">
+          <label className="flex h-48 cursor-pointer flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-field text-sm font-medium transition-colors focus-within:ring-2 focus-within:ring-ring hover:bg-accent">
             <ImagePlus className="size-6 text-primary" />
             Choose an image
             <input

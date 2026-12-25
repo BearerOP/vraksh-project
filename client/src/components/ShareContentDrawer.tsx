@@ -1,8 +1,9 @@
-import { Copy, ExternalLink } from "lucide-react";
+import { ExternalLink, Share } from "lucide-react";
 import { Link } from "react-router-dom";
+import CopyIcon from "@/components/CopyIcon";
 import { Button } from "@/components/ui/button";
 import type { Page } from "@/context/LinkContext";
-import { copyText } from "@/lib/copy";
+import { useCopy } from "@/lib/copy";
 import { treeAddress, treeUrl } from "@/lib/tree";
 
 const destinations = [
@@ -28,27 +29,38 @@ const destinations = [
 ];
 
 const ShareDrawerContent = ({ page }: { page: Page }) => {
+  const { copied, copy } = useCopy();
   const url = treeUrl(page.title);
 
+  const shareElsewhere = async () => {
+    try {
+      await navigator.share({ title: page.title, url });
+    } catch {
+      // The share sheet was closed.
+    }
+  };
+
   return (
-    <div className="space-y-5">
-      <p className="rounded-lg bg-accent px-4 py-3 text-sm font-medium text-accent-foreground [overflow-wrap:anywhere]">
-        {treeAddress(page.title)}
-      </p>
-      <div className="grid grid-cols-2 gap-2">
-        <Button onClick={() => copyText(url)}>
-          <Copy />
-          Copy link
-        </Button>
-        <Button variant="outline" asChild>
-          <Link to={`/${page.title}`} state={{ fromDashboard: true }}>
-            <ExternalLink />
-            Open tree
-          </Link>
-        </Button>
+    <div className="space-y-8">
+      <div className="space-y-3">
+        <p className="rounded-lg bg-accent px-4 py-3 text-sm font-medium text-accent-foreground [overflow-wrap:anywhere]">
+          {treeAddress(page.title)}
+        </p>
+        <div className="grid grid-cols-2 gap-3">
+          <Button onClick={() => copy(url)}>
+            <CopyIcon copied={copied} />
+            <span aria-live="polite">{copied ? "Copied" : "Copy address"}</span>
+          </Button>
+          <Button variant="outline" asChild>
+            <Link to={`/${page.title}`} state={{ fromDashboard: true }}>
+              <ExternalLink />
+              Open tree
+            </Link>
+          </Button>
+        </div>
       </div>
       <div>
-        <h3 className="mb-2 text-sm font-medium">Share to</h3>
+        <h3 className="mb-3 text-sm font-medium">Share to</h3>
         <div className="grid grid-cols-2 gap-2">
           {destinations.map(({ name, href }) => (
             <Button key={name} variant="secondary" asChild>
@@ -57,6 +69,16 @@ const ShareDrawerContent = ({ page }: { page: Page }) => {
               </a>
             </Button>
           ))}
+          {"share" in navigator && (
+            <Button
+              variant="secondary"
+              className="col-span-2"
+              onClick={shareElsewhere}
+            >
+              <Share />
+              Another app
+            </Button>
+          )}
         </div>
       </div>
     </div>

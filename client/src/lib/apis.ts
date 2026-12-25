@@ -77,26 +77,26 @@ export const updateBranch = async (
   return response;
 };
 
+/** Adds a link at the end, and answers with the ids of all links in order. */
 export const addItemToBranch = async (
   branchId: string,
-  title: string,
-  url: string,
-  icon?: string,
-  description?: string,
-  image?: string,
-  publisher?: string
-) => {
-  const response = await axiosInstance.post(`/api/branch/${branchId}/item`, {
+  link: Omit<Link, "id">
+): Promise<string[]> => {
+  const { title, url, active, style, description, iconUrl, imageUrl, publisher } =
+    link;
+  const { data } = await axiosInstance.post<{
+    data: (string | { _id: string })[];
+  }>(`/api/branch/${branchId}/item`, {
     title,
     url,
-    active: true,
-    style: "classic",
-    description: description,
-    iconUrl: icon,
-    imageUrl: image,
-    publisher: publisher,
+    active,
+    style,
+    description,
+    iconUrl,
+    imageUrl,
+    publisher,
   });
-  return response;
+  return data.data.map((item) => (typeof item === "string" ? item : item._id));
 };
 
 export const updateLink = async (item: Link) => {

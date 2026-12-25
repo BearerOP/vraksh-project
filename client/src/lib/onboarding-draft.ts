@@ -1,8 +1,9 @@
 import type { Page } from "@/context/LinkContext";
 import type { NewBranch } from "@/lib/apis";
+import { siteName, urlProblem } from "@/lib/links";
 import { type SocialHandles, toSocialIcons } from "@/lib/socials";
 import { DEFAULT_TEMPLATE_ID } from "@/lib/templates";
-import { isValidUrl, normalizeUrl } from "@/lib/tree";
+import { normalizeUrl } from "@/lib/tree";
 
 export interface DraftLink {
   key: string;
@@ -81,21 +82,17 @@ export const clearDraft = (userId: string) => {
 const isFilled = ({ title, url }: DraftLink) => !!(title.trim() || url.trim());
 
 /** What is wrong with a link row, if anything. Empty rows are ignored. */
-export const linkProblem = (link: DraftLink) => {
-  if (!isFilled(link)) return undefined;
-  if (!link.url.trim()) return "Add an address for this link.";
-  if (!isValidUrl(link.url)) return "This does not look like a web address.";
-  return undefined;
-};
+export const linkProblem = (link: DraftLink) =>
+  isFilled(link) ? urlProblem(link.url) : undefined;
 
 const finishedLinks = (draft: TreeDraft) =>
   draft.links
     .filter((link) => isFilled(link) && !linkProblem(link))
-    .map(({ key, title, url }) => {
-      const address = normalizeUrl(url.trim());
-      const site = new URL(address).hostname.replace(/^www\./, "");
-      return { key, title: title.trim() || site, url: address };
-    });
+    .map(({ key, title, url }) => ({
+      key,
+      title: title.trim() || siteName(url),
+      url: normalizeUrl(url.trim()),
+    }));
 
 export const toNewBranch = (draft: TreeDraft): NewBranch => ({
   name: draft.name,
@@ -110,10 +107,12 @@ const sampleLinks = ["Your first link", "Your second link", "Your third link"];
 
 /** The draft as a tree, for the live preview. */
 export const toDraftPage = (draft: TreeDraft, showSamples: boolean): Page => {
-  const links = finishedLinks(draft).map(({ key, title, url }) => ({
-    id: key,
-    title,
-    url,
+  // A half-typed link already shows, so typing always does something.
+  const links = draft.links.filter(isFilled).map((link) => ({
+    id: link.key,
+    title:
+      link.title.trim() || (linkProblem(link) ? link.url : siteName(link.url)),
+    url: link.url.trim(),
     active: true,
   }));
   const samples = sampleLinks.map((title) => ({

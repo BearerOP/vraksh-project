@@ -1,8 +1,10 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { Copy, Ellipsis, ExternalLink, Share2, Trash2 } from "lucide-react";
+import { Copy, Ellipsis, ExternalLink, Eye, Share2, Trash2 } from "lucide-react";
 import DeleteBranchDialog from "@/components/Dashboard/DeleteBranchDialog";
 import UserMenu from "@/components/Dashboard/UserMenu";
+import CopyIcon from "@/components/CopyIcon";
+import PreviewDrawer from "@/components/tree/PreviewDrawer";
 import TreeSwitcher from "@/components/tree/TreeSwitcher";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -15,7 +17,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import type { Page } from "@/context/LinkContext";
 import { useAuth } from "@/hooks/use-auth";
-import { copyText } from "@/lib/copy";
+import { copyText, useCopy } from "@/lib/copy";
 import { treeAddress, treeUrl } from "@/lib/tree";
 
 interface DashboardHeaderProps {
@@ -33,29 +35,45 @@ const DashboardHeader = ({
 }: DashboardHeaderProps) => {
   const [deleteOpen, setDeleteOpen] = useState(false);
   const { user } = useAuth();
+  const { copied, copy } = useCopy();
 
   return (
     <header className="sticky top-0 z-20 flex h-16 items-center gap-2 border-b bg-canvas px-3 md:px-8">
-      <TreeSwitcher className="max-w-[60%] md:hidden" />
-      <h1 className="hidden text-lg font-semibold md:block">{title}</h1>
+      <TreeSwitcher className="md:hidden" />
+      <h1 className="text-lg font-semibold max-md:sr-only">{title}</h1>
       <span
         role="status"
-        className="hidden text-sm text-muted-foreground md:block"
+        className="text-sm text-muted-foreground max-md:sr-only"
       >
         {isSaving ? "Saving…" : ""}
       </span>
 
-      <div className="ml-auto flex items-center gap-2">
+      <div className="ml-auto flex shrink-0 items-center gap-1 md:gap-2">
         <button
           type="button"
-          onClick={() => copyText(treeUrl(page.title))}
-          aria-label="Copy this tree's address"
+          onClick={() => copy(treeUrl(page.title))}
+          aria-label={copied ? "Address copied" : `Copy address ${treeAddress(page.title)}`}
           className="hidden h-9 max-w-72 items-center gap-2 rounded-md bg-accent px-3 text-sm text-accent-foreground transition-colors hover:bg-accent/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:flex"
         >
           <span className="truncate">{treeAddress(page.title)}</span>
-          <Copy className="size-3.5 shrink-0" />
+          <CopyIcon copied={copied} className="size-3.5" />
         </button>
-        <Button size="sm" onClick={onShare} className="hidden md:inline-flex">
+        <PreviewDrawer page={page}>
+          <Button
+            variant="outline"
+            size="sm"
+            className="hidden md:inline-flex lg:hidden"
+          >
+            <Eye />
+            Preview
+          </Button>
+        </PreviewDrawer>
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={onShare}
+          className="hidden md:inline-flex"
+        >
           <Share2 />
           Share
         </Button>
@@ -78,14 +96,14 @@ const DashboardHeader = ({
                 Open tree
               </Link>
             </DropdownMenuItem>
-            <DropdownMenuItem onSelect={() => copyText(treeUrl(page.title))}>
+            <DropdownMenuItem onSelect={() => copyText(treeUrl(page.title), "Address copied")}>
               <Copy className="mr-2 size-4" />
               Copy address
             </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem
               onSelect={() => setDeleteOpen(true)}
-              className="text-red-700 focus:text-red-700"
+              className="text-destructive focus:text-destructive"
             >
               <Trash2 className="mr-2 size-4" />
               Delete tree
@@ -97,7 +115,7 @@ const DashboardHeader = ({
           <button
             type="button"
             aria-label="Account"
-            className="rounded-full md:hidden"
+            className="rounded-full ring-offset-2 ring-offset-canvas focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:hidden"
           >
             <Avatar className="size-9">
               <AvatarImage src={user?.imageUrl} />

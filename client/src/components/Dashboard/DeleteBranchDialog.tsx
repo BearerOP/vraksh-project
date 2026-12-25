@@ -13,6 +13,8 @@ import {
 import { Button } from "@/components/ui/button";
 import { type Page, useLinks } from "@/context/LinkContext";
 import { deleteBranch } from "@/lib/apis";
+import { showError } from "@/lib/notify";
+import { linkCount, treeAddress } from "@/lib/tree";
 
 interface DeleteBranchDialogProps {
   page: Page;
@@ -35,14 +37,16 @@ const DeleteBranchDialog = ({
       await deleteBranch(page.id);
       const rest = pages.filter(({ id }) => id !== page.id);
       onOpenChange(false);
-      toast.success(`${page.title} was deleted`);
+      toast.success(`${page.title} deleted`);
       navigate(rest.length ? `/dashboard?page=${rest[0].id}` : "/new-branch", {
         replace: true,
       });
       setPages(rest);
     } catch (error) {
       console.error("Deleting the tree failed:", error);
-      toast.error("The tree was not deleted. Try again.");
+      showError(
+        `${page.title} was not deleted. Check your connection and try again.`
+      );
     } finally {
       setIsDeleting(false);
     }
@@ -52,14 +56,14 @@ const DeleteBranchDialog = ({
     <AlertDialog open={open} onOpenChange={onOpenChange}>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>Delete {page.title}?</AlertDialogTitle>
-          <AlertDialogDescription>
-            This deletes the tree and all its links for good, and its address
-            stops working.
+          <AlertDialogTitle className="[overflow-wrap:anywhere]">Delete {page.title}?</AlertDialogTitle>
+          <AlertDialogDescription className="[overflow-wrap:anywhere]">
+            {page.links.length > 0 && `Its ${linkCount(page)} will be deleted too. `}
+            {treeAddress(page.title)} will stop working. You can’t undo this.
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel>Keep tree</AlertDialogCancel>
+          <AlertDialogCancel disabled={isDeleting}>Cancel</AlertDialogCancel>
           <Button
             variant="destructive"
             onClick={handleDelete}

@@ -1,6 +1,5 @@
-import { Eye } from "lucide-react";
+import type { ReactNode } from "react";
 import MobilePreview from "@/components/MobilePreview";
-import { Button } from "@/components/ui/button";
 import {
   Drawer,
   DrawerContent,
@@ -13,24 +12,20 @@ import type { Page } from "@/context/LinkContext";
 /** The live preview on screens too narrow to show it beside the form. */
 const PreviewDrawer = ({
   page,
-  className,
+  children,
 }: {
   page: Page;
-  className?: string;
+  /** The button that opens it. */
+  children: ReactNode;
 }) => (
   <Drawer>
-    <DrawerTrigger asChild>
-      <Button variant="outline" size="sm" className={className}>
-        <Eye />
-        Preview
-      </Button>
-    </DrawerTrigger>
+    <DrawerTrigger asChild>{children}</DrawerTrigger>
     <DrawerContent className="max-h-[92dvh]">
       <DrawerTitle className="sr-only">Preview of {page.title}</DrawerTitle>
       <DrawerDescription className="sr-only">
         How this tree looks on a phone
       </DrawerDescription>
-      <div className="overflow-y-auto px-4 pb-8 pt-5">
+      <div className="overflow-y-auto overscroll-contain px-4 pb-8 pt-5">
         <MobilePreview page={page} />
       </div>
     </DrawerContent>

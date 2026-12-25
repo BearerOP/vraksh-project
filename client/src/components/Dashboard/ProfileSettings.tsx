@@ -10,6 +10,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { type Page, useLinks } from "@/context/LinkContext";
+import { showUndo } from "@/lib/notify";
 
 const shapes = [
   { value: "9999px", label: "Circle" },
@@ -29,7 +30,7 @@ const ProfileSettings = ({ page }: { page: Page }) => {
     <div className="space-y-3">
       <h3 className="text-sm font-medium">Picture</h3>
       <Avatar
-        className="size-28"
+        className="size-28 outline outline-1 -outline-offset-1 outline-black/10"
         style={{ borderRadius: page.avatarRounded || undefined }}
       >
         <AvatarImage src={page.imageUrl} className="object-cover" />
@@ -55,7 +56,13 @@ const ProfileSettings = ({ page }: { page: Page }) => {
             size="icon"
             className="size-9"
             aria-label="Remove picture"
-            onClick={() => updatePage(page.id, { imageUrl: "" })}
+            onClick={() => {
+              const { imageUrl } = page;
+              updatePage(page.id, { imageUrl: "" });
+              showUndo("Picture removed", () =>
+                updatePage(page.id, { imageUrl })
+              );
+            }}
           >
             <Trash2 />
           </Button>

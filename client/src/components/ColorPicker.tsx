@@ -1,99 +1,95 @@
-import React, { useState, useEffect } from 'react';
-import Chrome from '@uiw/react-color-chrome';
-import {
-  HsvaColor,
-  hsvaToRgbaString,
-  hsvaToHex,
-  rgbaToHsva,
-} from '@uiw/color-convert';
+import { useEffect, useState } from "react";
+import { type HsvaColor, hsvaToRgbaString, rgbaToHsva } from "@uiw/color-convert";
+import Chrome from "@uiw/react-color-chrome";
+import { cn } from "@/lib/utils";
 
 interface ColorPickerProps {
-  color: string; // rgba string like 'rgba(14, 165, 233, 1)'
+  /** What the colour is for, such as "Link text". */
+  label: string;
+  /** As `rgba(14,165,233,1)`. Empty while the template decides. */
+  color: string;
+  /** Where the picker starts when there is no colour yet. */
+  fallback: string;
   onChange: (color: string) => void;
 }
 
-const parseHSVA = (rgba: string): HsvaColor => {
-  const match = rgba.match(/rgba?\((\d+),\s*(\d+),\s*(\d+),\s*([0-9.]+)\)/);
-  if (match) {
-    return rgbaToHsva({
-      r: parseInt(match[1], 10),
-      g: parseInt(match[2], 10),
-      b: parseInt(match[3], 10),
-      a: parseFloat(match[4]),
-    });
-  }
-  return { h: 195, s: 0.87, v: 0.91, a: 1 };
+const presets = [
+  { name: "Black", color: "rgba(0,0,0,1)" },
+  { name: "White", color: "rgba(255,255,255,1)" },
+  { name: "Grey", color: "rgba(107,114,128,1)" },
+  { name: "Slate", color: "rgba(30,41,59,1)" },
+  { name: "Red", color: "rgba(239,68,68,1)" },
+  { name: "Orange", color: "rgba(249,115,22,1)" },
+  { name: "Yellow", color: "rgba(234,179,8,1)" },
+  { name: "Green", color: "rgba(34,197,94,1)" },
+  { name: "Sky", color: "rgba(14,165,233,1)" },
+  { name: "Blue", color: "rgba(59,130,246,1)" },
+  { name: "Violet", color: "rgba(139,92,246,1)" },
+  { name: "Pink", color: "rgba(236,72,153,1)" },
+];
+
+const toHsva = (color: string): HsvaColor => {
+  const [r = 0, g = 0, b = 0, a = 1] = (color.match(/[\d.]+/g) ?? []).map(Number);
+  return rgbaToHsva({ r, g, b, a });
 };
 
-const ColorPicker: React.FC<ColorPickerProps> = ({ color, onChange }) => {
-  const [hsva, setHsva] = useState<HsvaColor>(parseHSVA(color));
+const sameColor = (one: string, other: string) =>
+  one.replace(/\s/g, "") === other.replace(/\s/g, "");
+
+const ColorPicker = ({
+  label,
+  color,
+  fallback,
+  onChange,
+}: ColorPickerProps) => {
+  // Kept here as well: grey has no hue, so reading the colour back from
+  // `color` would lose the hue while dragging.
+  const [hsva, setHsva] = useState(() => toHsva(color || fallback));
 
   useEffect(() => {
-    setHsva(parseHSVA(color));
+    if (!color) return;
+    setHsva((current) =>
+      sameColor(hsvaToRgbaString(current), color) ? current : toHsva(color)
+    );
   }, [color]);
 
-  const handleChange = (newColor: { hsva: HsvaColor }) => {
-    setHsva(newColor.hsva);
-    onChange(hsvaToRgbaString(newColor.hsva));
-  };
-
-  const presetColors = [
-    'rgba(0,0,0,1)',
-    'rgba(255,255,255,1)',
-    'rgba(14,165,233,1)',
-    'rgba(239,68,68,1)',
-    'rgba(249,115,22,1)',
-    'rgba(234,179,8,1)',
-    'rgba(34,197,94,1)',
-    'rgba(59,130,246,1)',
-    'rgba(139,92,246,1)',
-    'rgba(236,72,153,1)',
-    'rgba(107,114,128,1)',
-    'rgba(30,41,59,1)',
-  ];
-
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap gap-2">
-        {presetColors.map((preset, idx) => (
-          <button
-            key={idx}
-            type="button"
-            className={`w-8 h-8 rounded-full border-2 transition-all ${
-              color === preset ? 'border-black scale-110' : 'border-gray-200'
-            }`}
-            style={{ backgroundColor: preset }}
-            onClick={() => {
-              const match = preset.match(/rgba?\((\d+),\s*(\d+),\s*(\d+),\s*([0-9.]+)\)/);
-              if (match) {
-                const newHsva = rgbaToHsva({
-                  r: parseInt(match[1], 10),
-                  g: parseInt(match[2], 10),
-                  b: parseInt(match[3], 10),
-                  a: parseFloat(match[4]),
-                });
-                setHsva(newHsva);
-                onChange(hsvaToRgbaString(newHsva));
-              }
-            }}
-            aria-label={`Select color ${preset}`}
-          />
-        ))}
+    <div role="group" aria-label={`${label} colour`} className="space-y-4">
+      <div className="grid grid-cols-6 gap-2">
+        {presets.map((preset) => {
+          const selected = sameColor(preset.color, color);
+          return (
+            <button
+              key={preset.name}
+              type="button"
+              aria-label={preset.name}
+              aria-pressed={selected}
+              onClick={() => onChange(preset.color)}
+              className={cn(
+                "size-8 justify-self-center rounded-full ring-offset-2 ring-offset-popover transition-transform duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.97]",
+                "shadow-[inset_0_0_0_1px_rgb(0_0_0/0.15)]",
+                selected && "ring-2 ring-primary"
+              )}
+              style={{ backgroundColor: preset.color }}
+            />
+          );
+        })}
       </div>
-
-      <div className="space-y-2">
-        <label className="block text-sm font-medium">Color Picker</label>
-        <Chrome
-          color={hsva}
-          style={{ marginTop: 10 }}
-          showAlpha={true}
-          onChange={handleChange}
-        />
-      </div>
-
-      <div style={{ background: hsvaToRgbaString(hsva), marginTop: 30, padding: 10 }}>
-        {hsvaToRgbaString(hsva)}
-      </div>
+      <Chrome
+        color={hsva}
+        showAlpha
+        showTriangle={false}
+        onChange={({ hsva: next }) => {
+          setHsva(next);
+          onChange(hsvaToRgbaString(next));
+        }}
+        style={{
+          width: "100%",
+          border: 0,
+          boxShadow: "none",
+          background: "transparent",
+        }}
+      />
     </div>
   );
 };

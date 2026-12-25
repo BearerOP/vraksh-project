@@ -55,10 +55,12 @@ const DashboardSidebar = ({
           </button>
         ))}
         {comingSoon.map(({ label, icon: Icon }) => (
-          <span key={label} className={cn(row, "text-muted-foreground/70")}>
+          <span key={label} className={cn(row, "text-muted-foreground")}>
             <Icon className="size-4" />
             {label}
-            <span className="ml-auto text-xs font-normal">Soon</span>
+            <span className="ml-auto rounded-full bg-muted px-2 py-0.5 text-xs font-normal">
+              Soon
+            </span>
           </span>
         ))}
       </nav>

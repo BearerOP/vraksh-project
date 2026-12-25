@@ -1,61 +1,81 @@
-import React, { useState } from "react";
+import { useRef, useState } from "react";
 import {
   DragDropContext,
-  Droppable,
   Draggable,
-  DropResult,
+  Droppable,
+  type DropResult,
 } from "react-beautiful-dnd";
-import { useLinks } from "@/context/LinkContext";
 import LinkCard from "@/components/LinkCard";
-import { Link as LinkType } from "@/context/LinkContext";
-import { reorderLinks as reorderLinksApi } from "@/lib/apis";
-import { toast } from "sonner";
+import { type Link, useLinks } from "@/context/LinkContext";
+import {
+  addItemToBranch,
+  deleteLink as deleteSavedLink,
+  reorderLinks as saveOrder,
+} from "@/lib/apis";
+import { showError, showUndo } from "@/lib/notify";
 
 interface LinksListProps {
   pageId: string;
-  links: LinkType[];
+  links: Link[];
 }
 
-const LinksList: React.FC<LinksListProps> = ({ pageId, links }) => {
-  const { reorderLinks } = useLinks();
+const LinksList = ({ pageId, links }: LinksListProps) => {
+  const { addLink, deleteLink, reorderLinks } = useLinks();
   const [isReordering, setIsReordering] = useState(false);
+  const listRef = useRef<HTMLDivElement | null>(null);
 
-  const handleDragEnd = async (result: DropResult) => {
-    // Dropped outside the list
-    if (!result.destination) {
-      return;
-    }
+  // Shown at once, and put back if the server disagrees.
+  const move = async (from: number, to: number) => {
+    const ids = links.map(({ id }) => id);
+    ids.splice(to, 0, ...ids.splice(from, 1));
 
-    // If position didn't change
-    if (result.destination.index === result.source.index) {
-      return;
-    }
-
+    setIsReordering(true);
+    reorderLinks(pageId, from, to);
     try {
-      setIsReordering(true);
-
-      // First update local state for immediate feedback
-      reorderLinks(pageId, result.source.index, result.destination.index);
-
-      // Then update backend
-      // We need to get the updated order of link IDs after reordering
-      const reorderedLinks = [...links];
-      const [removed] = reorderedLinks.splice(result.source.index, 1);
-      reorderedLinks.splice(result.destination.index, 0, removed);
-
-      const itemIds = reorderedLinks.map((link) => link.id);
-
-      const response = await reorderLinksApi(pageId, itemIds);
-
-      if (response.status !== 200) {
-        throw new Error("Failed to save link order on the server");
-      }
+      await saveOrder(pageId, ids);
     } catch (error) {
-      console.error("Error updating link order:", error);
-      reorderLinks(pageId, result.destination.index, result.source.index);
-      toast.error("The new order was not saved, so the old one is back.");
+      console.error("Saving the link order failed:", error);
+      reorderLinks(pageId, to, from);
+      showError("The new order was not saved, so the old one is back.");
     } finally {
       setIsReordering(false);
+    }
+  };
+
+  const restore = async (link: Link, index: number) => {
+    try {
+      const ids = await addItemToBranch(pageId, link);
+      const id = ids.pop();
+      addLink(pageId, { ...link, id }, index);
+      ids.splice(index, 0, id);
+      await saveOrder(pageId, ids);
+    } catch (error) {
+      console.error("Restoring the link failed:", error);
+      showError(
+        `${link.title} was not put back in its place. Reload the page to check it.`
+      );
+    }
+  };
+
+  const remove = async (link: Link, index: number) => {
+    try {
+      await deleteSavedLink(pageId, link.id);
+    } catch (error) {
+      console.error("Deleting the link failed:", error);
+      showError(
+        `${link.title} was not deleted. Check your connection and try again.`
+      );
+      return;
+    }
+    deleteLink(pageId, link.id);
+    // The deleted row had the focus.
+    listRef.current?.focus({ preventScroll: true });
+    showUndo(`${link.title} deleted`, () => restore(link, index));
+  };
+
+  const handleDragEnd = ({ source, destination }: DropResult) => {
+    if (destination && destination.index !== source.index) {
+      move(source.index, destination.index);
     }
   };
 
@@ -65,8 +85,14 @@ const LinksList: React.FC<LinksListProps> = ({ pageId, links }) => {
         {(provided) => (
           <div
             {...provided.droppableProps}
-            ref={provided.innerRef}
-            className="-my-1"
+            ref={(element) => {
+              provided.innerRef(element);
+              listRef.current = element;
+            }}
+            role="group"
+            aria-label="Links"
+            tabIndex={-1}
+            className="-my-1 outline-none"
           >
             {links.map((link, index) => (
               <Draggable
@@ -82,6 +108,15 @@ const LinksList: React.FC<LinksListProps> = ({ pageId, links }) => {
                       pageId={pageId}
                       isDragging={snapshot.isDragging}
                       dragHandleProps={provided.dragHandleProps}
+                      onMoveUp={
+                        index > 0 ? () => move(index, index - 1) : undefined
+                      }
+                      onMoveDown={
+                        index < links.length - 1
+                          ? () => move(index, index + 1)
+                          : undefined
+                      }
+                      onDelete={() => remove(link, index)}
                     />
                   </div>
                 )}

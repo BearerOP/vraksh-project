@@ -1,5 +1,4 @@
 import type { ReactNode } from "react";
-import { toast } from "sonner";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -10,6 +9,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { useAuth } from "@/hooks/use-auth";
 import { logout } from "@/lib/apis";
+import { showError } from "@/lib/notify";
 import { clearToken, goToLogin } from "@/lib/session-token";
 
 /** The account menu; `children` is the button that opens it. */
@@ -24,7 +24,7 @@ const UserMenu = ({ children }: { children: ReactNode }) => {
       goToLogin();
     } catch (error) {
       console.error("Logging out failed:", error);
-      toast.error("You are still logged in. Try again.");
+      showError("You are still logged in. Check your connection and try again.");
     }
   };
 

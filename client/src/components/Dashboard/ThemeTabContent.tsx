@@ -13,6 +13,7 @@ const ThemeTabContent = ({ page }: { page: Page }) => {
     <div className="space-y-10">
       <SettingsSection title="Template">
         <TemplateSelector
+          collapsible
           value={page.templateId}
           onChange={(templateId) => updatePage(page.id, { templateId })}
         />
