@@ -13,7 +13,7 @@ const DashboardSkeleton = () => {
   }, []);
 
   return (
-    <div className="flex min-h-dvh bg-canvas" aria-busy="true">
+    <div className="flex min-h-dvh bg-canvas pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]" aria-busy="true">
       <div className="hidden w-64 shrink-0 border-r px-3 py-4 md:block">
         <Skeleton className="h-12 rounded-xl" />
         <Skeleton className="mt-6 h-10" />

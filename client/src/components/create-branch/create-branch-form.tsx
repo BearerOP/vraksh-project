@@ -10,7 +10,7 @@ import { type Page, useLinks } from "@/context/LinkContext";
 import { useUsernameAvailability } from "@/hooks/use-username-availability";
 import { createBranch, getBranches } from "@/lib/apis";
 import { useCopy } from "@/lib/copy";
-import { showError } from "@/lib/notify";
+import { clearErrors, showError } from "@/lib/notify";
 import {
   clearDraft,
   linkProblem,
@@ -172,6 +172,7 @@ const CreateBranchForm = ({ userId }: { userId: string }) => {
         setPages((current) => [...current, page]);
       }
       clearDraft(userId);
+      clearErrors();
       setCreated(page);
     } catch (error) {
       const { response } = error as {
@@ -306,7 +307,7 @@ const CreateBranchForm = ({ userId }: { userId: string }) => {
             </AnimatePresence>
           </div>
 
-          <div className="fixed inset-x-0 bottom-0 z-10 flex gap-3 border-t bg-canvas p-4 pb-[max(1rem,env(safe-area-inset-bottom))] lg:sticky lg:mt-6 lg:border-0 lg:px-0">
+          <div className="fixed inset-x-0 bottom-0 z-10 flex gap-3 border-t bg-canvas p-4 pb-[max(1rem,env(safe-area-inset-bottom))] pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] lg:sticky lg:mt-6 lg:border-0 lg:px-0">
             {step > 0 && (
               <Button
                 type="button"

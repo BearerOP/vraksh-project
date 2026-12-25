@@ -82,6 +82,7 @@ export default {
 			  },
 			// Strong curves: `ease-out` for anything entering or responding,
 			// `ease-drawer` for sheets and drawers (the curve vaul uses too).
+			transitionDuration: { 350: '350ms' },
 			transitionTimingFunction: {
 				out: 'cubic-bezier(0.23, 1, 0.32, 1)',
 				drawer: 'cubic-bezier(0.32, 0.72, 0, 1)'

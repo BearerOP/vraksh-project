@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { useLinks } from "@/context/LinkContext";
 import { addItemToBranch } from "@/lib/apis";
 import { fetchLinkDetails, popularApps, siteName, urlProblem } from "@/lib/links";
-import { showError } from "@/lib/notify";
+import { clearErrors, showError } from "@/lib/notify";
 import { normalizeUrl } from "@/lib/tree";
 
 const NewLinkForm = ({
@@ -61,6 +61,7 @@ const NewLinkForm = ({
       };
       const id = (await addItemToBranch(pageId, link)).pop();
       addLink(pageId, { ...link, id });
+      clearErrors();
       toast.success(`${link.title} added`);
       onDone();
     } catch (error) {

@@ -11,7 +11,6 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import { showError } from "@/lib/notify";
 import { uploadImage } from "@/lib/upload-image";
 
 interface ImageUploadDialogProps {
@@ -37,10 +36,12 @@ const ImageUploadDialog = ({
   const [source, setSource] = useState<string | null>(null);
   const [cropped, setCropped] = useState<Blob | null>(null);
   const [uploading, setUploading] = useState(false);
+  const [problem, setProblem] = useState<string>();
 
   const reset = useCallback(() => {
     setSource(null);
     setCropped(null);
+    setProblem(undefined);
   }, []);
 
   const choose = (file?: File) => {
@@ -53,13 +54,14 @@ const ImageUploadDialog = ({
   const save = async () => {
     if (!cropped) return;
     setUploading(true);
+    setProblem(undefined);
     try {
       onUploaded(await uploadImage(cropped, publicId));
       setOpen(false);
       reset();
     } catch (error) {
       console.error("Uploading the image failed:", error);
-      showError(
+      setProblem(
         "The image was not uploaded. Check your connection and try again."
       );
     } finally {
@@ -105,6 +107,11 @@ const ImageUploadDialog = ({
               onChange={(event) => choose(event.target.files?.[0])}
             />
           </label>
+        )}
+        {problem && (
+          <p role="alert" className="text-sm text-destructive">
+            {problem}
+          </p>
         )}
         {source && (
           <DialogFooter className="gap-2 sm:space-x-0">

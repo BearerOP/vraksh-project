@@ -68,7 +68,7 @@ const Dashboard = () => {
   const Content = activeTab === "links" ? LinksTabContent : ThemeTabContent;
 
   return (
-    <div className="flex min-h-dvh bg-canvas">
+    <div className="flex min-h-dvh bg-canvas pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]">
       <DashboardSidebar activeTab={activeTab} onTabChange={changeTab} />
 
       <div className="min-w-0 flex-1 pb-[calc(4rem+env(safe-area-inset-bottom))] md:pb-0">

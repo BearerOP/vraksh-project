@@ -122,6 +122,11 @@
   }
 }
 
+/* An open dialog turns the pointer off for the rest of the page. */
+[data-sonner-toast][data-visible="true"] {
+  pointer-events: auto;
+}
+
 /* Toasts sit above the bottom bar on phones, never on top of its buttons. */
 @media (max-width: 767px) {
   [data-sonner-toaster][data-y-position="bottom"] {

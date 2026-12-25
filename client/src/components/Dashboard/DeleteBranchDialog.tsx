@@ -13,7 +13,6 @@ import {
 import { Button } from "@/components/ui/button";
 import { type Page, useLinks } from "@/context/LinkContext";
 import { deleteBranch } from "@/lib/apis";
-import { showError } from "@/lib/notify";
 import { linkCount, treeAddress } from "@/lib/tree";
 
 interface DeleteBranchDialogProps {
@@ -28,11 +27,13 @@ const DeleteBranchDialog = ({
   onOpenChange,
 }: DeleteBranchDialogProps) => {
   const [isDeleting, setIsDeleting] = useState(false);
+  const [problem, setProblem] = useState<string>();
   const { pages, setPages } = useLinks();
   const navigate = useNavigate();
 
   const handleDelete = async () => {
     setIsDeleting(true);
+    setProblem(undefined);
     try {
       await deleteBranch(page.id);
       const rest = pages.filter(({ id }) => id !== page.id);
@@ -44,7 +45,7 @@ const DeleteBranchDialog = ({
       setPages(rest);
     } catch (error) {
       console.error("Deleting the tree failed:", error);
-      showError(
+      setProblem(
         `${page.title} was not deleted. Check your connection and try again.`
       );
     } finally {
@@ -53,7 +54,13 @@ const DeleteBranchDialog = ({
   };
 
   return (
-    <AlertDialog open={open} onOpenChange={onOpenChange}>
+    <AlertDialog
+      open={open}
+      onOpenChange={(next) => {
+        onOpenChange(next);
+        setProblem(undefined);
+      }}
+    >
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle className="[overflow-wrap:anywhere]">Delete {page.title}?</AlertDialogTitle>
@@ -62,6 +69,11 @@ const DeleteBranchDialog = ({
             {treeAddress(page.title)} will stop working. You can’t undo this.
           </AlertDialogDescription>
         </AlertDialogHeader>
+        {problem && (
+          <p role="alert" className="text-sm text-destructive">
+            {problem}
+          </p>
+        )}
         <AlertDialogFooter>
           <AlertDialogCancel disabled={isDeleting}>Cancel</AlertDialogCancel>
           <Button

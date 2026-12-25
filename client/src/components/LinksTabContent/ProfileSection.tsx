@@ -19,7 +19,6 @@ import { Textarea } from "@/components/ui/textarea";
 import { type Page, useLinks } from "@/context/LinkContext";
 import { useUsernameAvailability } from "@/hooks/use-username-availability";
 import { updateBranch } from "@/lib/apis";
-import { showError } from "@/lib/notify";
 import { otherSocialIcons, toHandles, toSocialIcons } from "@/lib/socials";
 import { treeAddress } from "@/lib/tree";
 
@@ -35,6 +34,7 @@ const EditProfileForm = ({
   const [description, setDescription] = useState(page.description ?? "");
   const [handles, setHandles] = useState(() => toHandles(page.socialIcons));
   const [saving, setSaving] = useState(false);
+  const [problem, setProblem] = useState<string>();
   const [showMissing, setShowMissing] = useState(false);
   const nameRef = useRef<HTMLInputElement>(null);
 
@@ -45,13 +45,14 @@ const EditProfileForm = ({
 
   const save = async (event: FormEvent) => {
     event.preventDefault();
-    if (saving || checked === "checking") return;
+    if (saving) return;
     if (!canSave) {
       setShowMissing(true);
       nameRef.current?.focus();
       return;
     }
     setSaving(true);
+    setProblem(undefined);
     const socialIcons = [
       ...toSocialIcons(handles),
       ...otherSocialIcons(page.socialIcons),
@@ -70,7 +71,7 @@ const EditProfileForm = ({
       const { response } = error as {
         response?: { data?: { message?: string } };
       };
-      showError(
+      setProblem(
         response?.data?.message ??
           "The profile was not saved. Check your connection and try again."
       );
@@ -106,6 +107,11 @@ const EditProfileForm = ({
         />
       </Field>
       <SocialFields value={handles} onChange={setHandles} />
+      {problem && (
+        <p role="alert" className="text-sm text-destructive">
+          {problem}
+        </p>
+      )}
       <DialogFooter className="gap-2 sm:space-x-0">
         <Button
           type="button"
@@ -115,8 +121,12 @@ const EditProfileForm = ({
         >
           Cancel
         </Button>
-        <Button type="submit" disabled={saving}>
-          {saving ? "Saving…" : "Save profile"}
+        <Button type="submit" disabled={saving || checked === "checking"}>
+          {saving
+            ? "Saving…"
+            : checked === "checking"
+              ? "Checking name…"
+              : "Save profile"}
         </Button>
       </DialogFooter>
     </form>

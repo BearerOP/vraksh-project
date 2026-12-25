@@ -1,5 +1,11 @@
 import { useEffect, useState } from "react";
-import { type HsvaColor, hsvaToRgbaString, rgbaToHsva } from "@uiw/color-convert";
+import {
+  type HsvaColor,
+  hexToHsva,
+  hsvaToRgbaString,
+  rgbaToHsva,
+  validHex,
+} from "@uiw/color-convert";
 import Chrome from "@uiw/react-color-chrome";
 import { cn } from "@/lib/utils";
 
@@ -29,6 +35,8 @@ const presets = [
 ];
 
 const toHsva = (color: string): HsvaColor => {
+  // Trees from before this picker stored hex.
+  if (validHex(color)) return hexToHsva(color);
   const [r = 0, g = 0, b = 0, a = 1] = (color.match(/[\d.]+/g) ?? []).map(Number);
   return rgbaToHsva({ r, g, b, a });
 };

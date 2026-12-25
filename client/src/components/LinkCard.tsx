@@ -24,7 +24,7 @@ import { Switch } from "@/components/ui/switch";
 import { type Link, useLinks } from "@/context/LinkContext";
 import { updateLink as saveLink } from "@/lib/apis";
 import { urlProblem } from "@/lib/links";
-import { showError } from "@/lib/notify";
+import { clearErrors, showError } from "@/lib/notify";
 import { normalizeUrl } from "@/lib/tree";
 import { cn } from "@/lib/utils";
 
@@ -76,6 +76,7 @@ const EditLinkForm = ({
     try {
       await saveLink({ ...link, ...changes });
       updateLink(pageId, link.id, changes);
+      clearErrors();
       toast.success("Link saved");
       onDone();
     } catch (error) {
@@ -158,17 +159,19 @@ interface LinkCardProps {
   link: Link;
   pageId: string;
   isDragging?: boolean;
+  isDeleting?: boolean;
   dragHandleProps?: DraggableProvidedDragHandleProps | null;
-  /** Missing at the top and the bottom of the list. */
+  /** Missing when it cannot be done now, such as moving the top link up. */
   onMoveUp?: () => void;
   onMoveDown?: () => void;
-  onDelete: () => void;
+  onDelete?: () => void;
 }
 
 const LinkCard = ({
   link,
   pageId,
   isDragging = false,
+  isDeleting = false,
   dragHandleProps,
   onMoveUp,
   onMoveDown,
@@ -177,6 +180,10 @@ const LinkCard = ({
   const { updateLink } = useLinks();
   const [editing, setEditing] = useState(false);
   const editRef = useRef<HTMLButtonElement>(null);
+  // What the server last agreed to, and the taps that are still on their way.
+  const savedActive = useRef(link.active);
+  const lastTap = useRef(0);
+  const saving = useRef<Promise<void>>(Promise.resolve());
   const title = link.title || "Untitled";
 
   const finishEditing = () => {
@@ -185,19 +192,23 @@ const LinkCard = ({
   };
 
   // Shown at once, and put back if the server disagrees.
-  const setActive = async (active: boolean) => {
+  const setActive = (active: boolean) => {
+    const tap = ++lastTap.current;
     updateLink(pageId, link.id, { active });
-    try {
-      await saveLink({ ...link, active });
-    } catch (error) {
-      console.error("Changing the link failed:", error);
-      updateLink(pageId, link.id, { active: !active });
-      showError(
-        active
-          ? `${title} is still hidden. Check your connection and try again.`
-          : `${title} is still showing. Check your connection and try again.`
-      );
-    }
+    // In turn, so the last tap is also the last one saved.
+    saving.current = saving.current.then(async () => {
+      try {
+        await saveLink({ ...link, active });
+        savedActive.current = active;
+      } catch (error) {
+        console.error("Changing the link failed:", error);
+        if (tap !== lastTap.current) return;
+        updateLink(pageId, link.id, { active: savedActive.current });
+        showError(
+          `${title} is still ${savedActive.current ? "showing" : "hidden"}. Check your connection and try again.`
+        );
+      }
+    });
   };
 
   return (
@@ -205,9 +216,11 @@ const LinkCard = ({
     <div className="py-1">
       <div
         className={cn(
-          "rounded-xl border bg-background transition-shadow duration-150",
-          isDragging && "shadow-lg"
+          "rounded-xl border bg-background transition-[box-shadow,opacity] duration-150",
+          isDragging && "shadow-lg",
+          isDeleting && "opacity-50"
         )}
+        aria-busy={isDeleting}
       >
         {editing ? (
           <EditLinkForm link={link} pageId={pageId} onDone={finishEditing} />
@@ -273,6 +286,7 @@ const LinkCard = ({
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem
+                  disabled={!onDelete}
                   onSelect={onDelete}
                   className="text-destructive focus:text-destructive"
                 >

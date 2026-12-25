@@ -85,8 +85,8 @@ interface LinkContextType {
   updatePage: (pageId: string, updates: PageUpdates) => void;
   /** Change a tree on screen only, for changes that are already saved. */
   patchPage: (pageId: string, updates: PageUpdates) => void;
-  /** Adds a link at the end, or at `index`. */
-  addLink: (pageId: string, link: Link, index?: number) => void;
+  /** Adds a link at the end, or in front of the link with id `beforeId`. */
+  addLink: (pageId: string, link: Link, beforeId?: string) => void;
   updateLink: (pageId: string, linkId: string, updates: LinkUpdates) => void;
   deleteLink: (pageId: string, linkId: string) => void;
   reorderLinks: (pageId: string, startIndex: number, endIndex: number) => void;
@@ -170,12 +170,12 @@ export const LinkProvider: React.FC<{ children: React.ReactNode }> = ({
   );
 
   const addLink = useCallback(
-    (pageId: string, link: Link, index = Infinity) =>
-      changeLinks(pageId, (links) => [
-        ...links.slice(0, index),
-        link,
-        ...links.slice(index),
-      ]),
+    (pageId: string, link: Link, beforeId?: string) =>
+      changeLinks(pageId, (links) => {
+        const next = links.findIndex(({ id }) => id === beforeId);
+        const index = next < 0 ? links.length : next;
+        return [...links.slice(0, index), link, ...links.slice(index)];
+      }),
     [changeLinks]
   );
 
