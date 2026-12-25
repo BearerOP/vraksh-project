@@ -11,6 +11,8 @@ export default {
 		"./src/**/*.{ts,tsx}",
 	],
 	prefix: "",
+	// `hover:` only where there is a pointer that can hover, so taps do not stick.
+	future: { hoverOnlyWhenSupported: true },
 	theme: {
 		container: {
 			center: true,
@@ -25,6 +27,7 @@ export default {
 				leaf: 'hsl(var(--leaf))',
 				border: 'hsl(var(--border))',
 				input: 'hsl(var(--input))',
+				field: 'hsl(var(--field))',
 				ring: 'hsl(var(--ring))',
 				background: 'hsl(var(--background))',
 				foreground: 'hsl(var(--foreground))',
@@ -77,27 +80,13 @@ export default {
 				"gradient-radial": "radial-gradient(var(--tw-gradient-stops))",
 				"gradient-conic": "conic-gradient(from 180deg at 50% 50%, var(--tw-gradient-stops))",
 			  },
+			// Strong curves: `ease-out` for anything entering or responding,
+			// `ease-drawer` for sheets and drawers (the curve vaul uses too).
+			transitionTimingFunction: {
+				out: 'cubic-bezier(0.23, 1, 0.32, 1)',
+				drawer: 'cubic-bezier(0.32, 0.72, 0, 1)'
+			},
 			keyframes: {
-				fadeIn: {
-					from: { opacity: "0" },
-					to: { opacity: "1" },
-				  },
-				  slideUp: {
-					from: { opacity: "0", transform: "translateY(20px)" },
-					to: { opacity: "1", transform: "translateY(0)" },
-				  },
-				  slideInFromRight: {
-					from: { opacity: "0", transform: "translateX(30px)" },
-					to: { opacity: "1", transform: "translateX(0)" },
-				  },
-				  scaleIn: {
-					from: { opacity: "0", transform: "scale(0.8)" },
-					to: { opacity: "1", transform: "scale(1)" },
-				  },
-				  pulse: {
-					"0%, 100%": { transform: "scale(1)" },
-					"50%": { transform: "scale(1.05)" },
-				  },
 				'accordion-down': {
 					from: { height: '0' },
 					to: { height: 'var(--radix-accordion-content-height)' }
@@ -106,50 +95,15 @@ export default {
 					from: { height: 'var(--radix-accordion-content-height)' },
 					to: { height: '0' }
 				},
-				'fade-in': {
-					from: { opacity: '0' },
-					to: { opacity: '1' }
-				},
-				'fade-out': {
-					from: { opacity: '1' },
-					to: { opacity: '0' }
-				},
 				'slide-up': {
-					from: { transform: 'translateY(10px)', opacity: '0' },
-					to: { transform: 'translateY(0)', opacity: '1' }
-				},
-				'slide-down': {
-					from: { transform: 'translateY(-10px)', opacity: '0' },
-					to: { transform: 'translateY(0)', opacity: '1' }
-				},
-				'scale-in': {
-					from: { transform: 'scale(0.95)', opacity: '0' },
-					to: { transform: 'scale(1)', opacity: '1' }
-				},
-				'scale-out': {
-					from: { transform: 'scale(1)', opacity: '1' },
-					to: { transform: 'scale(0.95)', opacity: '0' }
-				},
-				'spin-slow': {
-					from: { transform: 'rotate(0deg)' },
-					to: { transform: 'rotate(360deg)' }
+					from: { transform: 'translateY(12px)', opacity: '0' }
 				}
 			},
 			animation: {
 				'accordion-down': 'accordion-down 0.2s ease-out',
 				'accordion-up': 'accordion-up 0.2s ease-out',
-				'fade-in': 'fade-in 0.3s ease-out',
-				'fade-out': 'fade-out 0.3s ease-out',
-				'slide-up': 'slide-up 0.4s ease-out',
-				'slide-down': 'slide-down 0.4s ease-out',
-				'scale-in': 'scale-in 0.3s ease-out',
-				'scale-out': 'scale-out 0.3s ease-out',
-				'spin-slow': 'spin-slow 8s linear infinite',
-				fadeIn: "fadeIn 0.8s ease-in-out forwards",
-        slideUp: "slideUp 0.6s ease-out forwards",
-        slideInFromRight: "slideInFromRight 0.5s ease-out forwards",
-        scaleIn: "scaleIn 0.7s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards",
-        pulseSlow: "pulse 2s infinite",
+				// `backwards`, not `both`: a held end state would block hover and press.
+				'slide-up': 'slide-up 0.4s cubic-bezier(0.23, 1, 0.32, 1) backwards'
 			}
 		}
 	},
