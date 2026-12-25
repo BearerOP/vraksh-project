@@ -1,5 +1,4 @@
 const mongoose = require("mongoose");
-const crypto = require("crypto");
 const { v4: uuidv4 } = require("uuid");
 
 const UserSchema = new mongoose.Schema({
@@ -25,14 +24,28 @@ const UserSchema = new mongoose.Schema({
     default: null,
   },
   authKey: {
-    type: String, // Magic link token
+    type: String, // Hash of the emailed sign-in code
     default: null,
     select: false, // Hide from queries
+  },
+  authLinkKey: {
+    type: String, // Hash of the token in the emailed sign-in link
+    default: null,
+    select: false,
   },
   authKeyExpire: {
     type: Date,
     default: null,
     select: false, // Hide from queries
+  },
+  authTries: {
+    type: Number, // Codes tried since the last email
+    default: 0,
+    select: false,
+  },
+  authSends: {
+    type: [Date], // When the latest sign-in emails were sent, newest first
+    select: false,
   },
   referralCode: {
     type: String,
@@ -65,12 +78,5 @@ const UserSchema = new mongoose.Schema({
     maxlength: [100, "Description cannot be more than 100 characters"],
   },
 });
-
-// Generate a magic link token (authKey)
-UserSchema.methods.generateMagicLinkToken = function () {
-  const token = crypto.randomBytes(20).toString("hex");
-  this.authKey = crypto.createHash("sha256").update(token).digest("hex");
-  return token;
-};
 
 module.exports = mongoose.model("User", UserSchema);

@@ -1,6 +1,7 @@
-import { SocialIcon } from "@/utils/types";
+import { Branch, SocialIcon } from "@/utils/types";
 import axiosInstance from "./axiosInstance";
 import { Link } from "@/context/LinkContext";
+import { readToken } from "./session-token";
 
 export const getMe = async () => {
   const response = await axiosInstance.get("/api/me");
@@ -9,7 +10,7 @@ export const getMe = async () => {
 
 export const checkUsername = async (username: string) => {
   const response = await axiosInstance.get(
-    `/api/check-username?username=${username}`
+    `/api/check-username?username=${encodeURIComponent(username)}`
   );
   return response;
 };
@@ -19,10 +20,20 @@ export const getBranches = async () => {
   return response;
 };
 
-export const createBranch = async (data: FormData) => {
-  console.log("Creating branch with data:", data);
+export interface NewBranch {
+  name: string;
+  description: string;
+  templateId: string;
+  imageUrl: string;
+  socialIcons: SocialIcon[];
+  links: { title: string; url: string }[];
+}
 
-  const response = await axiosInstance.post("/api/branch", data);
+export const createBranch = async (data: NewBranch) => {
+  const response = await axiosInstance.post<{ data: Branch }>(
+    "/api/branch",
+    data
+  );
   return response;
 };
 
@@ -108,7 +119,9 @@ export const reorderLinks = async (branchId: string, itemIds: string[]) => {
 };
 
 export const refreshToken = async () => {
-  const response = await axiosInstance.get("/api/auth/refresh");
+  const response = await axiosInstance.get("/api/auth/refresh", {
+    headers: { Authorization: `Bearer ${readToken()}` },
+  });
   return response;
 };
 

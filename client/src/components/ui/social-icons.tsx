@@ -104,9 +104,7 @@ export const iconMap = {
       strokeLinecap="round"
       strokeLinejoin="round"
     >
-      <path d="M9 12a4 4 0 1 0 0 8 4 4 0 0 0 0-8z"></path>
-      <path d="M15 8a4 4 0 1 0 0-8 4 4 0 0 0 0 8z"></path>
-      <path d="M15 8v8a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4V9"></path>
+      <path d="M9 12a4 4 0 1 0 4 4V4a5 5 0 0 0 5 5" />
     </svg>
   ),
   website: (

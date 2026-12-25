@@ -1,5 +1,11 @@
 import axios from "axios";
 import type { AxiosError, AxiosRequestConfig } from "axios";
+import {
+  clearToken,
+  goToLogin,
+  readToken,
+  storeToken,
+} from "@/lib/session-token";
 
 const SERVER_URL = import.meta.env.VITE_VRAKSH_SERVER_URL;
 
@@ -8,23 +14,6 @@ const axiosInstance = axios.create({
   headers: { "Content-Type": "application/json" },
   withCredentials: true, // Include credentials (cookies) in requests
 });
-
-// Utility function to get token from cookie
-function getAccessTokenFromCookie() {
-  return document.cookie
-    .split("; ")
-    .find((row) => row.startsWith("access_token="))
-    ?.split("=")[1];
-}
-
-// The magic-link sign-in page stores the token for the parent domain, while
-// this app stores it for its own host. Two cookies with one name means the
-// older one is read first, so remove the parent-domain copy whenever the
-// token is replaced or cleared.
-function removeParentDomainToken() {
-  const parent = window.location.hostname.split(".").slice(-2).join(".");
-  document.cookie = `access_token=; path=/; domain=.${parent}; expires=Thu, 01 Jan 1970 00:00:00 GMT`;
-}
 
 interface QueuedRequest {
   resolve: (token: string) => void;
@@ -55,14 +44,7 @@ axiosInstance.interceptors.request.use(
     );
 
     if (!isPublicRoute) {
-      // First try to get from cookies
-      let token = getAccessTokenFromCookie();
-
-      // Fallback to localStorage if not found
-      if (!token) {
-        token = localStorage.getItem("access_token") || "";
-      }
-
+      const token = readToken();
       if (token) {
         config.headers.Authorization = `Bearer ${token}`;
       }
@@ -110,7 +92,7 @@ axiosInstance.interceptors.response.use(
 
     try {
       // Get current token for refresh attempt
-      const currentToken = getAccessTokenFromCookie() || localStorage.getItem("access_token");
+      const currentToken = readToken();
       
       if (!currentToken) {
         throw new Error("No access token available");
@@ -125,10 +107,7 @@ axiosInstance.interceptors.response.use(
       const { access_token } = response.data.data;
 
       if (access_token) {
-        // Update token in cookie and localStorage
-        removeParentDomainToken();
-        document.cookie = `access_token=${access_token}; path=/; secure; samesite=strict`;
-        localStorage.setItem("access_token", access_token);
+        storeToken(access_token);
 
         // Update Authorization header
         axiosInstance.defaults.headers.common["Authorization"] = `Bearer ${access_token}`;
@@ -143,11 +122,8 @@ axiosInstance.interceptors.response.use(
       }
     } catch (refreshError) {
       processQueue(refreshError as Error, null);
-      // Clear tokens and redirect to login
-      removeParentDomainToken();
-      document.cookie = "access_token=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT";
-      localStorage.removeItem("access_token");
-      window.location.href = import.meta.env.VITE_VRAKSH_URL + "/auth/login";
+      clearToken();
+      goToLogin();
       return Promise.reject(refreshError);
     } finally {
       isRefreshing = false;

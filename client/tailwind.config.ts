@@ -1,5 +1,6 @@
 
 import type { Config } from "tailwindcss";
+import animate from "tailwindcss-animate";
 
 export default {
 	darkMode: ["class"],
@@ -20,6 +21,8 @@ export default {
 		},
 		extend: {
 			colors: {
+				canvas: 'hsl(var(--canvas))',
+				leaf: 'hsl(var(--leaf))',
 				border: 'hsl(var(--border))',
 				input: 'hsl(var(--input))',
 				ring: 'hsl(var(--ring))',
@@ -65,6 +68,7 @@ export default {
 				}
 			},
 			borderRadius: {
+				leaf: '0 100% 0 100%',
 				lg: 'var(--radius)',
 				md: 'calc(var(--radius) - 2px)',
 				sm: 'calc(var(--radius) - 4px)'
@@ -149,5 +153,5 @@ export default {
 			}
 		}
 	},
-	plugins: [require("tailwindcss-animate")],
+	plugins: [animate],
 } satisfies Config;

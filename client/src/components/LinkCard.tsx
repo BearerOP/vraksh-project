@@ -1,33 +1,39 @@
-import React, { useState } from "react";
+import { useState } from "react";
+import type { DraggableProvidedDragHandleProps } from "react-beautiful-dnd";
 import { useLinks } from "@/context/LinkContext";
 import { cn } from "@/lib/utils";
-import { Card } from "@/components/ui/card";
+import { normalizeUrl } from "@/lib/tree";
+import Field from "@/components/form/Field";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { updateLink as updateLinkApi, deleteLink as deleteLinkApi } from "@/lib/apis";
 import { toast } from "sonner";
 import {
-  Edit,
+  Pencil,
   Trash2,
-  X,
-  Check,
-  ExternalLink,
   GripVertical,
 } from "lucide-react";
 import { Link as LinkType } from "@/context/LinkContext";
+
+const styles = [
+  { value: "classic", label: "Classic" },
+  { value: "featured", label: "With image" },
+];
 
 interface LinkCardProps {
   link: LinkType;
   pageId: string;
   isDragging?: boolean;
+  dragHandleProps?: DraggableProvidedDragHandleProps | null;
 }
 
-const LinkCard: React.FC<LinkCardProps> = ({
+const LinkCard = ({
   link,
   pageId,
   isDragging = false,
-}) => {
+  dragHandleProps,
+}: LinkCardProps) => {
   const [isEditing, setIsEditing] = useState(false);
   const [title, setTitle] = useState(link.title || "");
   const [url, setUrl] = useState(link.url || "");
@@ -54,10 +60,10 @@ const LinkCard: React.FC<LinkCardProps> = ({
 
         updateLink(pageId, link.id, { title, url, style });
         setIsEditing(false);
-        toast.success("Link updated successfully 🚀");
+        toast.success("Link saved");
       } catch (error) {
         console.error(error);
-        toast.error("Failed to update link 😞");
+        toast.error("The link was not saved. Try again.");
       } finally {
         setIsLoading(false);
       }
@@ -85,10 +91,9 @@ const LinkCard: React.FC<LinkCardProps> = ({
       }
 
       updateLink(pageId, link.id, { active: !link.active });
-      toast.success(`Link ${!link.active ? 'activated' : 'deactivated'} 🎯`);
     } catch (error) {
       console.error(error);
-      toast.error("Failed to toggle link status 😢");
+      toast.error("The link was not changed. Try again.");
     } finally {
       setIsLoading(false);
     }
@@ -104,160 +109,141 @@ const LinkCard: React.FC<LinkCardProps> = ({
       }
 
       deleteLink(pageId, link.id);
-      toast.success("Link deleted successfully 🗑️");
+      toast.success(`${link.title} was deleted`);
     } catch (error) {
       console.error(error);
-      toast.error("Failed to delete link 😬");
+      toast.error("The link was not deleted. Try again.");
     } finally {
       setIsLoading(false);
     }
   };
 
-  const normalizeUrl = (url: string | undefined | null): string => {
-    if (!url) return "#";
-    if (!url.startsWith("http://") && !url.startsWith("https://")) {
-      return `https://${url}`;
-    }
-    return url;
-  };
-
   return (
-    <Card
-      className={cn(
-        "overflow-hidden relative transition-all duration-300 group",
-        "border border-border hover:shadow-md",
-        "transform hover:-translate-y-1",
-        !link.active && "opacity-60",
-        isDragging && "shadow-lg"
-      )}
-    >
-      {isEditing ? (
-        <div className="p-4 space-y-3">
-          <div className="space-y-2">
-            <label htmlFor={`title-${link.id}`} className="text-sm font-medium">
-              Title
-            </label>
-            <Input
-              id={`title-${link.id}`}
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              placeholder="Link title"
-              disabled={isLoading}
-            />
-          </div>
-          <div className="space-y-2">
-            <label htmlFor={`url-${link.id}`} className="text-sm font-medium">
-              URL
-            </label>
-            <Input
-              id={`url-${link.id}`}
-              value={url}
-              onChange={(e) => setUrl(e.target.value)}
-              placeholder="https://example.com"
-              disabled={isLoading}
-            />
-          </div>
-
-          {/* Style Selector */}
-          <div className="space-y-2">
-            <label className="text-sm font-medium">Style</label>
-            <div className="flex gap-3">
+    // Spacing is padding, not margin, so dragging measures it correctly.
+    <div className="py-1">
+      <div
+        className={cn(
+          "rounded-xl border bg-background transition-shadow",
+          isDragging && "shadow-lg"
+        )}
+      >
+        {isEditing ? (
+          <form
+            className="space-y-4 p-4"
+            onSubmit={(event) => {
+              event.preventDefault();
+              handleSave();
+            }}
+          >
+            <Field id={`title-${link.id}`} label="Title">
+              <Input
+                id={`title-${link.id}`}
+                value={title}
+                onChange={(event) => setTitle(event.target.value)}
+                disabled={isLoading}
+                required
+              />
+            </Field>
+            <Field id={`url-${link.id}`} label="Address">
+              <Input
+                id={`url-${link.id}`}
+                value={url}
+                onChange={(event) => setUrl(event.target.value)}
+                disabled={isLoading}
+                required
+              />
+            </Field>
+            <Field
+              id={`style-${link.id}`}
+              label="Style"
+              hint={
+                style === "featured" && !link.imageUrl
+                  ? "This link has no image, so it will look like a normal link."
+                  : undefined
+              }
+            >
+              <div id={`style-${link.id}`} className="grid grid-cols-2 gap-2">
+                {styles.map(({ value, label }) => (
+                  <Button
+                    key={value}
+                    type="button"
+                    size="sm"
+                    variant={style === value ? "default" : "outline"}
+                    aria-pressed={style === value}
+                    onClick={() => setstyle(value)}
+                    disabled={isLoading}
+                  >
+                    {label}
+                  </Button>
+                ))}
+              </div>
+            </Field>
+            <div className="flex justify-end gap-2">
               <Button
                 type="button"
-                variant={style === "classic" ? "default" : "outline"}
                 size="sm"
-                className="flex-1"
-                onClick={() => setstyle("classic")}
+                variant="outline"
+                onClick={handleCancel}
                 disabled={isLoading}
               >
-                Classic
+                Cancel
               </Button>
-              <Button
-                type="button"
-                variant={style === "featured" ? "default" : "outline"}
-                size="sm"
-                className="flex-1"
-                onClick={() => setstyle("featured")}
-                disabled={isLoading}
-              >
-                Featured
+              <Button type="submit" size="sm" disabled={isLoading}>
+                {isLoading ? "Saving…" : "Save link"}
               </Button>
             </div>
-          </div>
-
-          <div className="flex justify-end gap-2 pt-2">
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={handleCancel}
-              disabled={isLoading}
+          </form>
+        ) : (
+          <div className="flex items-center gap-1 py-2 pl-1 pr-3">
+            <span
+              {...dragHandleProps}
+              aria-label={`Move ${link.title}`}
+              className="grid h-11 w-8 shrink-0 cursor-grab place-items-center rounded-md text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
-              <X className="h-4 w-4 mr-1" /> Cancel
-            </Button>
-            <Button
-              size="sm"
-              onClick={handleSave}
-              className="bg-blue-500 hover:bg-blue-600"
-              disabled={isLoading}
-            >
-              <Check className="h-4 w-4 mr-1" /> {isLoading ? "Saving..." : "Save"}
-            </Button>
-          </div>
-        </div>
-      ) : (
-        <div className="p-4 flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="flex-shrink-0 h-10 w-10 rounded-md bg-blue-100 flex items-center justify-center text-blue-600 cursor-grab">
-              <GripVertical className="h-5 w-5" />
-            </div>
-            <div>
-              <h3 className="font-medium line-clamp-1">
+              <GripVertical className="size-4" />
+            </span>
+            <div className={cn("min-w-0 flex-1", !link.active && "opacity-50")}>
+              <h3 className="truncate font-medium">
                 {link.title || "Untitled"}
               </h3>
               <a
                 href={normalizeUrl(link.url)}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="text-sm text-muted-foreground hover:text-blue-500 flex items-center gap-1"
+                className="block truncate text-sm text-muted-foreground hover:text-foreground hover:underline"
               >
-                <span className="truncate max-w-[180px]">
-                  {link.url || "No URL"}
-                </span>
-                <ExternalLink className="h-3 w-3" />
+                {link.url}
               </a>
-              <div className="text-xs mt-1 text-muted-foreground italic">
-                Style: {link.style || "classic"}
-              </div>
             </div>
-          </div>
-          <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity items-center">
             <Button
               size="icon"
               variant="ghost"
+              aria-label={`Edit ${link.title}`}
               onClick={() => setIsEditing(true)}
               disabled={isLoading}
             >
-              <Edit className="h-4 w-4" />
+              <Pencil />
+            </Button>
+            <Button
+              size="icon"
+              variant="ghost"
+              aria-label={`Delete ${link.title}`}
+              onClick={handleDelete}
+              disabled={isLoading}
+            >
+              <Trash2 />
             </Button>
             <Switch
               checked={!!link.active}
               onCheckedChange={handleToggleActive}
-              className="scale-75"
+              aria-label={`Show ${link.title} on the tree`}
+              className="ml-1"
               disabled={isLoading}
             />
-            <Button
-              size="icon"
-              variant="ghost"
-              onClick={handleDelete}
-              className="text-destructive hover:bg-destructive/10"
-              disabled={isLoading}
-            >
-              <Trash2 className="h-4 w-4" />
-            </Button>
           </div>
-        </div>
-      )}
-    </Card>
+        )}
+      </div>
+    </div>
   );
 };
 

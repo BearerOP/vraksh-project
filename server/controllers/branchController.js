@@ -1,6 +1,42 @@
 const Branch = require("../models/Branch");
 const BranchItem = require("../models/BranchItem");
 
+// Only these can be set by a request. Everything else, such as who owns a tree
+// or which tree a link is on, is decided here.
+const BRANCH_FIELDS = [
+  "name",
+  "description",
+  "socialIcons",
+  "templateId",
+  "imageUrl",
+  "backgroundImageUrl",
+  "titleColor",
+  "descriptionColor",
+  "linkTextColor",
+  "linkBorderSize",
+  "linkBackgroundColor",
+  "titleFont",
+  "descriptionFont",
+  "buttonTextFont",
+  "avatarRounded",
+];
+const ITEM_FIELDS = [
+  "title",
+  "url",
+  "description",
+  "imageUrl",
+  "iconUrl",
+  "style",
+  "active",
+];
+
+const pick = (source, fields) =>
+  Object.fromEntries(
+    fields
+      .filter((field) => source?.[field] !== undefined)
+      .map((field) => [field, source[field]])
+  );
+
 const getBranches = async (req, res) => {
   try {
     const userId = req.user._id;
@@ -32,18 +68,10 @@ const getBranches = async (req, res) => {
 };
 
 const getBranch = async (req, res) => {
-  try {
-    const branch = await Branch.findById(req.params.branchId);
-    res.status(200).json({
-      success: true,
-      data: branch,
-    });
-  } catch (error) {
-    res.status(500).json({
-      success: false,
-      message: error.message,
-    });
-  }
+  res.status(200).json({
+    success: true,
+    data: req.branch,
+  });
 };
 
 const getBranchByUsername = async (req, res) => {
@@ -114,9 +142,10 @@ const createBranch = async (req, res) => {
 
     branch = await Branch.create([{ ...branch }], { session });
 
-    const items = links.map((link) => ({
-      ...link,
+    const items = links.map((link, index) => ({
+      ...pick(link, ITEM_FIELDS),
       branchId: branch[0]._id,
+      index,
     }));
 
     const branchItems = await BranchItem.insertMany(items, { session });
@@ -143,29 +172,25 @@ const createBranch = async (req, res) => {
 
 const updateBranch = async (req, res) => {
   try {
-    const existingBranchName = await Branch.findOne({ name: req.body.name });
-    if (existingBranchName) {
-      return res.status(404).json({
-        success: false,
-        message: "This username is already taken!",
-      });
-    }
+    const updates = pick(req.body, BRANCH_FIELDS);
 
-    const branch = await Branch.findByIdAndUpdate(
-      req.params.branchId,
-      req.body,
-      {
-        new: true,
-        runValidators: true,
+    if (updates.name !== undefined) {
+      const taken = await Branch.exists({
+        name: String(updates.name),
+        _id: { $ne: req.branch._id },
+      });
+      if (taken) {
+        return res.status(400).json({
+          success: false,
+          message: "This username is already taken!",
+        });
       }
-    );
-
-    if (!branch) {
-      return res.status(404).json({
-        success: false,
-        message: "Branch not found",
-      });
     }
+
+    const branch = await Branch.findByIdAndUpdate(req.branch._id, updates, {
+      new: true,
+      runValidators: true,
+    });
     res.status(200).json({
       success: true,
       data: branch,
@@ -183,22 +208,13 @@ const deleteBranch = async (req, res) => {
   session.startTransaction();
 
   try {
-    const branch = await Branch.findById(req.params.branchId);
-    
-    if (!branch) {
-      await session.abortTransaction();
-      session.endSession();
-      return res.status(404).json({
-        success: false,
-        message: "Branch not found",
-      });
-    }
+    const { branch } = req;
 
     // Delete all items associated with the branch
     await BranchItem.deleteMany({ branchId: branch._id }, { session });
     
     // Delete the branch
-    await Branch.findByIdAndDelete(req.params.branchId, { session });
+    await Branch.findByIdAndDelete(branch._id, { session });
     
     await session.commitTransaction();
     session.endSession();
@@ -219,66 +235,26 @@ const deleteBranch = async (req, res) => {
 };
 
 const getItems = async (req, res) => {
-  try {
-    const branch = await Branch.findById(req.params.branchId);
-    res.status(200).json({
-      success: true,
-      data: branch.items,
-    });
-  } catch (error) {
-    res.status(500).json({
-      success: false,
-      message: error.message,
-    });
-  }
+  res.status(200).json({
+    success: true,
+    data: req.branch.items,
+  });
 };
 
 const getItem = async (req, res) => {
-  try {
-    const item = await BranchItem.findById(req.params.itemId);
-    {
-      !item
-        ? res.status(404).json({
-            success: false,
-            message: "Item not found",
-          })
-        : item;
-    }
-    res.status(200).json({
-      success: true,
-      data: item,
-    });
-  } catch (error) {
-    res.status(500).json({
-      success: false,
-      message: error.message,
-    });
-  }
+  res.status(200).json({
+    success: true,
+    data: req.item,
+  });
 };
 
 const createItem = async (req, res) => {
   try {
-    // console.log("Creating item...", req.body, req.params);
-    const branch = await Branch.findById(req.params.branchId);
-    
-    if (!branch) {
-      return res.status(404).json({
-        success: false,
-        message: "Branch not found",
-      });
-    }
-    const itemCount = branch.items.length;
-    {
-      itemCount === 0 ? 0 : itemCount - 1;
-    }
-
-    const item = req.body;
-    console.log("Item to be created:", item);
-    
+    const { branch } = req;
     const newItem = await BranchItem.create({
-      ...item,
+      ...pick(req.body, ITEM_FIELDS),
       branchId: branch._id,
-      index: itemCount,
+      index: branch.items.length,
     });
     branch.items.push(newItem);
     await branch.save();
@@ -297,11 +273,9 @@ const createItem = async (req, res) => {
 const updateItem = async (req, res) => {
   try {
     const item = await BranchItem.findByIdAndUpdate(
-      req.params.itemId,
-      req.body,
-      {
-        new: true,
-      }
+      req.item._id,
+      pick(req.body, ITEM_FIELDS),
+      { new: true }
     );
     res.status(200).json({
       success: true,
@@ -317,20 +291,12 @@ const updateItem = async (req, res) => {
 
 const deleteItem = async (req, res) => {
   try {
-    const branch = await Branch.findById(req.params.branchId);
-    {
-      !branch
-        ? res.status(404).json({
-            success: false,
-            message: "Branch not found",
-          })
-        : branch;
-    }
+    const { branch } = req;
+    const { itemId } = req.params;
 
-    branch.items = branch.items.filter(
-      (item) => item._id.toString() !== req.params.itemId
-    );
-    await BranchItem.findByIdAndDelete(req.params.itemId);
+    // Matching the branch as well keeps this to links on the user's own tree.
+    await BranchItem.deleteOne({ _id: itemId, branchId: branch._id });
+    branch.items = branch.items.filter((id) => id.toString() !== itemId);
     await branch.save();
     res.status(200).json({
       success: true,
@@ -346,42 +312,42 @@ const deleteItem = async (req, res) => {
 
 const reorderItems = async (req, res) => {
   try {
-    const { branchId } = req.params;
-    const { itemIds } = req.body;
+    const { branch } = req;
+    const current = branch.items.map(String);
+    const itemIds = Array.isArray(req.body.itemIds)
+      ? [...new Set(req.body.itemIds.map(String))]
+      : null;
 
-    const branch = await Branch.findById(branchId);
-    if (!branch) {
-      return res.status(404).json({
+    if (!itemIds || itemIds.some((id) => !current.includes(id))) {
+      return res.status(400).json({
         success: false,
-        message: "Branch not found",
+        message: "The new order must only list links on this branch",
       });
     }
-    
-    // Update the order of items in the branch
-    branch.items = itemIds;
+
+    // Links the request left out, such as one just added in another tab, stay
+    // at the end instead of disappearing.
+    const order = [...itemIds, ...current.filter((id) => !itemIds.includes(id))];
+    branch.items = order;
     await branch.save();
-    
-    // Update the index of each item in the BranchItem collection
+
     await Promise.all(
-      itemIds.map((itemId, index) => {
-        return BranchItem.findByIdAndUpdate(itemId, {
-          index: index,
-        });
-      })
+      order.map((itemId, index) =>
+        BranchItem.updateOne({ _id: itemId, branchId: branch._id }, { index })
+      )
     );
-    
+
     res.status(200).json({
       success: true,
       data: branch.items,
     });
-  }
-  catch (error) {
+  } catch (error) {
     res.status(500).json({
       success: false,
       message: error.message,
     });
   }
-}
+};
 
 module.exports = {
   getBranches,

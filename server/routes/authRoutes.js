@@ -6,8 +6,6 @@ const {
   forgotPassword,
   resetPassword,
   getMe,
-  sendMagicLink,
-  verifyMagicLink,
   googleAuth,
   githubAuth,
   checkUsername,
@@ -27,6 +25,10 @@ const {
   registerLimiter,
   forgotPasswordLimiter,
 } = require("../middleware/rateLimiter");
+const {
+  sendMagicLink,
+  verifyMagicLink,
+} = require("../controllers/emailSignInController");
 const { protect } = require("../middleware/auth");
 
 // Public routes
@@ -53,7 +55,7 @@ router.post(
   resetPassword
 );
 router.post("/send-magic-link", sendMagicLink); // Request Magic Link
-router.get("/verify-magic-link", verifyMagicLink); // Verify Magic Link
+router.post("/verify-magic-link", verifyMagicLink); // POST keeps codes out of URLs, and so out of logs
 router.get("/auth/google", googleAuth); // Google OAuth
 router.get("/auth/google/callback", googleCallback);
 // Protected routes
