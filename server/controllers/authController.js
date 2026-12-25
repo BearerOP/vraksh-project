@@ -366,99 +366,6 @@ const register = async (req, res) => {
   }
 };
 
-const sendMagicLink = async (req, res) => {
-  const { email } = req.body;
-  try {
-    let user = await User.findOne({ email });
-    if (!user) {
-      const username = email.split("@")[0];
-      user = await User.create({ email, username });
-    }
-    // Generate magic token
-    const magicCode = crypto.randomInt(100000, 999999).toString();
-
-    // Hash the token before storing
-    const hashedCode = crypto
-      .createHash("sha256")
-      .update(magicCode)
-      .digest("hex");
-
-    user.authKey = hashedCode;
-    user.authKeyExpire = Date.now() + 10 * 60 * 1000; // 10 minutes
-
-    await user.save();
-    console.log("Generated Token:", magicCode);
-    console.log("Hashed Token (Stored in DB):", hashedCode);
-
-    // Send magic link
-    const magicLink = `${process.env.FRONTEND_URL}/auth?code=${magicCode}`;
-    const options = {
-      to: user.email,
-      subject: "Your Magic Login Link",
-      html: `Your magic code is ${magicCode} .
-      In case you are'nt on same device try logging in at given link: ${magicLink} `,
-    };
-    await sendEmail(options);
-
-    res
-      .status(200)
-      .json({ message: "Magic link sent to your email.", success: true });
-  } catch (error) {
-    console.log(error);
-
-    res.status(500).json({ message: "Internal server error", success: false });
-  }
-};
-
-const verifyMagicLink = async (req, res) => {
-  const { code } = req.query;
-
-  if (!code) {
-    return res.status(400).json({ message: "Invalid code" });
-  }
-
-  try {
-    const hashedCode = crypto.createHash("sha256").update(code).digest("hex");
-    console.log("Received token:", code);
-    console.log("Computed Hash (For Lookup):", hashedCode);
-
-    const user = await User.findOne({
-      authKey: hashedCode,
-      authKeyExpire: { $gt: Date.now() },
-    });
-
-    if (!user) {
-      return res.status(400).json({ message: "Invalid or expired token" });
-    }
-
-    await login(req, res, user.email);
-
-    // Clear magic token (one-time use)
-    user.authKey = null;
-    user.authKeyExpire = null;
-    await user.save();
-
-    // Generate JWT
-    const jwtToken = generateAccessToken(user._id);
-
-    // res.cookie("token", jwtToken, {
-    //   httpOnly: true,
-    //   secure: process.env.NODE_ENV === "production",
-    //   sameSite: "Strict",
-    // });
-
-    return res.status(200).json({
-      message: "Logged in successfully",
-      token: jwtToken,
-      success: true,
-    });
-  } catch (error) {
-    console.log(error);
-
-    res.status(500).json({ message: "Internal server error", success: false });
-  }
-};
-
 const googleAuth = (req, res) => {
   const url = `https://accounts.google.com/o/oauth2/v2/auth?client_id=${GOOGLE.client_id}&redirect_uri=${GOOGLE.redirect_uri}&response_type=code&scope=email%20profile`;
   res.redirect(url);
@@ -522,55 +429,51 @@ const refreshToken = async (req, res) => {
         message: "No access token provided"
       });
     }
-    console.log("refresh token called at: ", new Date().toLocaleString());
 
+    // An expired token is fine here, but it must be one this server signed.
+    // Reading it without checking the signature would let anyone sign in as
+    // any user by writing their id into a token.
+    let decoded;
     try {
-      // Try to verify the access token
-      jwt.verify(accessToken, process.env.JWT_ACCESS_SECRET);
-      // If verification succeeds, token is still valid
+      decoded = jwt.verify(accessToken, process.env.JWT_ACCESS_SECRET, {
+        ignoreExpiration: true,
+      });
+    } catch {
+      return res.status(401).json({
+        success: false,
+        message: "Invalid access token"
+      });
+    }
+
+    const { userId, exp } = decoded;
+    if (exp * 1000 > Date.now()) {
       return res.status(200).json({
         success: true,
         data: {
           access_token: accessToken
         }
       });
-    } catch (accessTokenError) {
-      // Access token is expired, proceed with refresh
-      console.log("access token is expired, proceeding with refresh");
-      const decoded = jwt.decode(accessToken);
-      if (!decoded || !decoded.userId) {
-        return res.status(401).json({
-          success: false,
-          message: "Invalid access token"
-        });
-      }
+    }
 
+    // Find the refresh token in database
+    const storedToken = await RefreshToken.findOne({
+      userId,
+      createdAt: { $gt: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000) } // Check if token is less than 30 days old
+    });
 
-      const userId = decoded.userId;
-
-      // Find the refresh token in database
-      const storedToken = await RefreshToken.findOne({
-        userId,
-        createdAt: { $gt: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000) } // Check if token is less than 30 days old
-      });
-
-      if (!storedToken) {
-        return res.status(401).json({
-          success: false,
-          message: "No valid refresh token found"
-        });
-      }
-
-      // Generate new access token
-      const newAccessToken = generateAccessToken(userId);
-
-      res.json({
-        success: true,
-        data: {
-          access_token: newAccessToken
-        }
+    if (!storedToken) {
+      return res.status(401).json({
+        success: false,
+        message: "No valid refresh token found"
       });
     }
+
+    res.json({
+      success: true,
+      data: {
+        access_token: generateAccessToken(userId)
+      }
+    });
   } catch (err) {
     console.error("Error refreshing token:", err);
     res.status(401).json({
@@ -666,8 +569,6 @@ module.exports = {
   forgotPassword,
   resetPassword,
   getMe,
-  sendMagicLink,
-  verifyMagicLink,
   googleCallback,
   googleAuth,
   refreshToken,
